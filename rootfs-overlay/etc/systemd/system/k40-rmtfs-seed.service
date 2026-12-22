@@ -1,0 +1,13 @@
+[Unit]
+Description=K40 seed rmtfs storage from this device's modem partitions
+After=local-fs.target systemd-udevd.service
+Before=rmtfs.service NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/k40-rmtfs-seed.sh
+RemainAfterExit=yes
+TimeoutStartSec=90
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,14 @@
+[Unit]
+Description=K40 power key and screen control
+After=systemd-logind.service local-fs.target
+Wants=systemd-logind.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/bin/k40-powerkey daemon
+Restart=always
+RestartSec=1
+TimeoutStopSec=5
+
+[Install]
+WantedBy=multi-user.target

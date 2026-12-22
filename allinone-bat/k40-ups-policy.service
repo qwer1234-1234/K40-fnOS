@@ -1,0 +1,16 @@
+[Unit]
+Description=K40 fnOS UPS charging limit and low-battery shutdown policy
+After=local-fs.target systemd-udevd.service
+Before=shutdown.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/bin/k40-ups-policy
+Restart=always
+RestartSec=2
+StateDirectory=k40
+StateDirectoryMode=0755
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

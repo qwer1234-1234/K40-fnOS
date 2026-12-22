@@ -1,5 +1,144 @@
-# K40-fnOS
+# Redmi K40（alioth）飞牛 fnOS 移植与全套修复
 
-Redmi K40 (alioth) fnOS port: flash package, power/UPS/UI patches and build sources.
+[![English](https://img.shields.io/badge/README-English-blue)](README_EN.md)
 
-See docs/ for details.
+将 **飞牛 fnOS** 移植到 **Redmi K40 / K40 5G / POCO F3 / Mi 11X（代号 alioth，骁龙 870）** 的非官方社区项目。仓库包含：
+
+- 可刷入 A/B 槽的 **K40 飞牛 fnOS 通用刷机包**（内核、initramfs、完整驱动/固件与清理后的 rootfs）
+- 一键安装全部修复的 **`K40-飞牛全套修复设置.bat`** 及其完整源码
+- 隐私清理与首次开机自初始化脚本
+- 详细的中英文刷机、功能、限制与 FAQ 文档
+
+> **状态**：社区实验性移植，基于 fnOS 1.2.1011 / Linux 7.2.2-alioth #43 测试。刷机有风险，请先备份并自行承担风险。
+>
+> **默认登录**：`admin` / `admin1234567891011`（首次登录后请立即修改）
+> **Web 管理**：`http://<手机IP>:5666` 或 `http://<手机IP>:5667`
+
+---
+
+## 文档导航
+
+| 文档 | 内容 |
+|---|---|
+| [刷机说明](docs/FLASHING.md) / [English](docs/FLASHING_EN.md) | 分区准备、TWRP 刷机步骤、A/B 槽启动、回退 |
+| [功能与补丁说明](docs/FEATURES.md) / [English](docs/FEATURES_EN.md) | 电源键、CPU/GPU/内存显示、进程修复、UPS 充电与直供、右侧状态栏 |
+| [注意事项与限制](docs/LIMITATIONS.md) / [English](docs/LIMITATIONS_EN.md) | 已知限制、兼容性、隐私、功耗、升级注意事项 |
+| [常见问题 FAQ](docs/FAQ.md) / [English](docs/FAQ_EN.md) | 无法开机、移动网络、切回 Android、升级失效、报错处理 |
+| [源码构建](docs/BUILD.md) / [English](docs/BUILD_EN.md) | BAT 构建、boot 镜像构建、rootfs 隐私清理与打包 |
+| [校验值](docs/CHECKSUMS.md) | Release 文件 SHA256 |
+
+---
+
+## 发布文件与下载
+
+构建好的二进制发布在 **Releases**：
+
+| 文件 | 说明 |
+|---|---|
+| `K40-fnOS-通用刷机包.zip.001` + `.002` | 完整刷机包（> 2 GiB，按 GitHub 限制拆分） |
+| `K40-飞牛全套修复设置.bat` | 一键修复设置脚本（Windows） |
+| `SHA256SUMS.txt` | 发布文件校验值 |
+
+**合并拆分包（Windows CMD）：**
+
+```bat
+copy /b K40-fnOS-通用刷机包.zip.001 + K40-fnOS-通用刷机包.zip.002 K40-fnOS-通用刷机包.zip
+```
+
+合并后解压，双击 `安装飞牛.bat` 即可。不要直接解压 `.001`。
+
+---
+
+## 快速开始
+
+1. **准备分区**：解锁 Bootloader，在 TWRP/分区工具中手动创建 `fnos_root`（ext4，建议 ≥ 24 GiB，最低 12 GiB）与 `fnos_vol`（存储池用）。刷机包**不会自动分区或格式化**。
+2. **进入 TWRP**：手机关机后进入 TWRP Recovery，连接 USB，确认电脑 `adb devices` 能识别。
+3. **刷入 fnOS**：解压合并后的刷机包，运行 `安装飞牛.bat`，选择 A 或 B 槽并二次确认，输入 `YES` 开始写入。脚本会自动备份目标槽位原 boot。
+4. **启动**：A 槽通常正常开机进入 fnOS；B 槽关机后长按 **音量上 + 电源键** 走 Recovery 路径启动。
+5. **登录**：访问 `http://<手机IP>:5666`，使用默认账号 `admin` / `admin1234567891011` 登录，立即修改密码并连接自己的 WiFi。
+6. **创建存储池**：在 fnOS【存储空间】中用 `fnos_vol` 创建存储池。
+7. **安装修复补丁**：在 Windows 电脑运行 `K40-飞牛全套修复设置.bat`，输入 K40 局域网 IP、用户名（默认 admin）和密码，脚本自动提权安装全部功能。
+
+详细步骤见 [刷机说明](docs/FLASHING.md)。
+
+---
+
+## 功能一览
+
+### 刷机包底层支持
+
+- **Linux 7.2.2-alioth #43** 内核 + 通用 initramfs：按 GPT `PARTLABEL=fnos_root` 查找根分区，不硬编码设备号。
+- **GPU**：Adreno 650/GMU 固件、Venus V4L2 硬件编解码（`venus-core/dec/enc`）。
+- **无线**：ath11k/QCA6390 Wi-Fi、蓝牙固件与驱动。
+- **移动网络**：SDX55M 基带固件、MHI/ESOC/rmtfs/mhi_wwan、ModemManager 适配、5G/4G 自愈脚本。
+- **其他**：音频/功放、屏幕/触控、电池/快充、USB 网络、SSH、USB OTG、fnOS lockless md bitmap 兼容、相册写入权限修复。
+- **隐私清理**：不携带原机 WiFi 密码、SSH 密钥、IMEI/EFS/基带校准、相册数据库、日志或个人文件；首次开机自动用**本机** modem 分区生成 `/var/lib/rmtfs`，并重新生成 SSH 主机密钥和 machine-id。
+
+### 全套修复 BAT
+
+| 功能 | 说明 |
+|---|---|
+| 电源键 | 单击切换亮屏/熄屏；长按 ≥ 3 秒关机；亮屏 5 分钟自动熄屏 |
+| 设备信息 | 正常显示 CPU/GPU 型号、架构、核心数，以及内存规格/频率 |
+| 资源管理 | 修复进程与服务列表空白（`resmon_service` 补丁） |
+| UPS 充电 | 系统设置 → 电源和硬件 → UPS 增加充电上下限 |
+| 低电量关机 | “直到电量不足”增加百分比输入；低于阈值发通知“电量低于设定值，将于2min后自动关机”，2 分钟后关机 |
+| USB 直供 | 达到充电上限后自动开启直供，阈值与充电上限同值，电池几乎不充不放 |
+| 右侧状态栏 | 增加电量卡片，显示当前电量、UPS 规则和电源连接情况，并优化各卡片尺寸 |
+
+详见 [功能与补丁说明](docs/FEATURES.md)。
+
+---
+
+## 注意事项（摘要）
+
+- 仅支持 **alioth**（Redmi K40 / K40 5G / POCO F3 / Mi 11X）；不要刷到其他机型。
+- 分区必须**手动准备**，安装脚本只检查并写入；`fnos_vol` 不会被格式化。
+- 默认密码公开写在文档中，**首次登录务必修改**。
+- fnOS 大版本升级可能覆盖前端/服务补丁，升级后**重新运行 BAT**。
+- 手机长期插电当 NAS 时注意散热与电池安全；实测 USB 输入侧整机平均功耗约 2.0–2.4 W（测试环境，非保证值）。
+- 项目为非官方社区作品，与小米、fnOS 官方无关。
+
+完整说明见 [注意事项与限制](docs/LIMITATIONS.md) 和 [FAQ](docs/FAQ.md)。
+
+---
+
+## 仓库结构
+
+```text
+.
+├── flash-package/              # 刷机包安装脚本与工具脚本（大文件在 Release）
+│   ├── 安装飞牛.bat / 安装飞牛.ps1
+│   ├── 刷机说明.md
+│   ├── payload/checksums.sha256
+│   └── tools/arm64/*.sh
+├── allinone-bat/               # 全套修复 BAT 源码与构建脚本
+│   ├── main_template.bat
+│   ├── build_bat.py / verify_bat.py
+│   ├── k40-powerkey / k40-ups-policy / server.py
+│   ├── Setting-k40hw.js / index-D1auxRov.js
+│   └── k40-allinone-install.sh
+├── rootfs-overlay/             # rootfs 首次开机自初始化文件
+├── tools/                      # boot/initramfs 构建与 rootfs 准备脚本
+└── docs/                       # 中英文文档
+```
+
+---
+
+## 从源码构建
+
+```bash
+cd allinone-bat
+python build_bat.py
+python verify_bat.py
+```
+
+输出位于 `allinone-bat/dist/K40-飞牛全套修复设置.bat`。Boot 镜像与 rootfs 清理/打包方法见 [源码构建](docs/BUILD.md)。
+
+---
+
+## 致谢与声明
+
+- 感谢 fnOS 提供系统基础；感谢社区已有的 SM8250/alioth 主线与内核移植工作。
+- `plink.exe` 来自 PuTTY 0.85（其原始许可证适用），仅用于 Windows 下通过 SSH 上传补丁。
+- 本项目未包含任何商业授权；刷机、修改系统有变砖、丢基带、数据丢失风险，使用即表示你理解并自行承担风险。

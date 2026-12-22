@@ -1,0 +1,478 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""K40 fnOS UPS/battery policy daemon.
+
+Features:
+1. Charging upper/lower limit by controlling pm8150b-charger constant_charge_current_max.
+2. Configurable low-battery threshold for fnOS UPS LOWBATT mode:
+   insert a fnOS system notification and power off after 2 minutes.
+3. Optional USB direct-supply mode: at chargeMax, keep the charger path active
+   and tune USB input current limit so battery current stays near zero.
+
+Runs as root under systemd. Reads /var/lib/k40/ups-policy.json every loop.
+"""
+
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+
+CONFIG_PATH = "/var/lib/k40/ups-policy.json"
+STATE_PATH = "/var/lib/k40/ups-policy-state.json"
+LOG_PATH = "/var/log/k40-ups-policy.log"
+
+BATT_DIR = "/sys/class/power_supply/qcom-battery"
+CHG_DIR = "/sys/class/power_supply/pm8150b-charger"
+CAP_PATH = BATT_DIR + "/capacity"
+BATT_STATUS_PATH = BATT_DIR + "/status"
+CHG_ONLINE_PATH = CHG_DIR + "/online"
+CHG_STATUS_PATH = CHG_DIR + "/status"
+CHG_CURR_PATH = CHG_DIR + "/constant_charge_current_max"
+CHG_ICL_PATH = CHG_DIR + "/current_max"
+BATT_CURR_PATH = BATT_DIR + "/current_now"
+
+DEFAULT_NOMINAL_CURR = 1800000
+DEFAULT_ICL = 3000000
+DIRECT_FCC = 500000
+DIRECT_ICL_INIT = 500000
+DIRECT_ICL_MIN = 200000
+DIRECT_ICL_MAX = 3000000
+DIRECT_ICL_STEP = 50000
+DIRECT_DEADBAND = 30000
+DIRECT_RATIO = 1.7
+DEFAULT_CONFIG = {
+    "chargeMin": 20,
+    "chargeMax": 100,
+    "lowBattPercent": 20,
+    "upsEnabled": False,
+    "shutdownPolicyType": "LOWBATT",
+    "shutdownPolicyOnBattValue": 1,
+    "usbDirectSupply": False,
+}
+NOTIFY_TEXT = "电量低于设定值，将于2min后自动关机"
+CANCEL_TEXT = "已恢复供电，已取消自动关机"
+SHUTDOWN_DELAY = 120
+
+_running = True
+
+
+def log(msg):
+    try:
+        line = "%s %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), msg)
+        with open(LOG_PATH, "a", encoding="utf-8") as f:
+            f.write(line)
+    except Exception:
+        pass
+
+
+def read_str(path):
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            return f.read().strip()
+    except Exception:
+        return ""
+
+
+def read_int(path, default=None):
+    raw = read_str(path)
+    try:
+        return int(raw)
+    except Exception:
+        return default
+
+
+def write_str(path, value):
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(str(value))
+        return True
+    except Exception as e:
+        log("write %s=%r failed: %r" % (path, value, e))
+        return False
+
+
+def load_json(path, default):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            obj = json.load(f)
+        if isinstance(obj, dict):
+            return obj
+    except Exception:
+        pass
+    return dict(default)
+
+
+def save_json(path, obj):
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(obj, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except Exception as e:
+        log("save %s failed: %r" % (path, e))
+
+
+def clamp_int(v, lo, hi, default):
+    try:
+        n = int(v)
+    except Exception:
+        return default
+    if n < lo:
+        return lo
+    if n > hi:
+        return hi
+    return n
+
+
+def normalize_config(raw):
+    cfg = dict(DEFAULT_CONFIG)
+    for k in ("chargeMin", "chargeMax", "lowBattPercent"):
+        if k in raw:
+            cfg[k] = raw[k]
+    if "upsEnabled" in raw:
+        cfg["upsEnabled"] = bool(raw["upsEnabled"])
+    if "usbDirectSupply" in raw:
+        cfg["usbDirectSupply"] = bool(raw["usbDirectSupply"])
+    if "shutdownPolicyType" in raw and str(raw.get("shutdownPolicyType")).upper() in ("LOWBATT", "ONBATT"):
+        cfg["shutdownPolicyType"] = str(raw["shutdownPolicyType"]).upper()
+    if "shutdownPolicyOnBattValue" in raw:
+        cfg["shutdownPolicyOnBattValue"] = clamp_int(raw["shutdownPolicyOnBattValue"], 1, 999, 1)
+    cfg["chargeMin"] = clamp_int(cfg.get("chargeMin"), 0, 100, 20)
+    cfg["chargeMax"] = clamp_int(cfg.get("chargeMax"), 0, 100, 100)
+    cfg["lowBattPercent"] = clamp_int(cfg.get("lowBattPercent"), 17, 99, 20)
+    if cfg["chargeMin"] >= cfg["chargeMax"]:
+        cfg["chargeMin"] = min(cfg["chargeMin"], max(0, cfg["chargeMax"] - 1))
+    return cfg
+
+
+def load_config():
+    raw = load_json(CONFIG_PATH, DEFAULT_CONFIG)
+    cfg = normalize_config(raw)
+    if not os.path.exists(CONFIG_PATH):
+        save_json(CONFIG_PATH, cfg)
+    return cfg
+
+
+def load_state():
+    st = load_json(STATE_PATH, {})
+    try:
+        st["charge_blocked"] = bool(st.get("charge_blocked", False))
+    except Exception:
+        st["charge_blocked"] = False
+    try:
+        st["restore_current"] = int(st.get("restore_current") or DEFAULT_NOMINAL_CURR)
+    except Exception:
+        st["restore_current"] = DEFAULT_NOMINAL_CURR
+    if st["restore_current"] <= 0:
+        st["restore_current"] = DEFAULT_NOMINAL_CURR
+    st["direct_supply_active"] = bool(st.get("direct_supply_active", False))
+    st["direct_icl"] = clamp_int(st.get("direct_icl"), DIRECT_ICL_MIN, DIRECT_ICL_MAX, DIRECT_ICL_INIT)
+    st["restore_icl"] = clamp_int(st.get("restore_icl"), 100000, DIRECT_ICL_MAX, DEFAULT_ICL)
+    try:
+        st["direct_avg_ibat"] = int(st.get("direct_avg_ibat") or 0)
+    except Exception:
+        st["direct_avg_ibat"] = 0
+    try:
+        st["direct_last_log"] = float(st.get("direct_last_log") or 0)
+    except Exception:
+        st["direct_last_log"] = 0.0
+    try:
+        st["shutdown_deadline"] = float(st.get("shutdown_deadline") or 0)
+    except Exception:
+        st["shutdown_deadline"] = 0
+    st["shutdown_issued"] = bool(st.get("shutdown_issued", False))
+    return st
+
+
+def run_psql(sql, timeout=12):
+    """Insert notification through local PostgreSQL as postgres user."""
+    cmd = [
+        "runuser", "-u", "postgres", "--",
+        "psql", "-d", "trim", "-v", "ON_ERROR_STOP=1", "-qAt",
+    ]
+    try:
+        p = subprocess.run(
+            cmd,
+            input=sql,
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=timeout,
+        )
+        if p.returncode != 0:
+            log("psql failed rc=%s err=%s" % (p.returncode, (p.stderr or "").strip()[:400]))
+            return False
+        return True
+    except Exception as e:
+        log("psql exception: %r" % (e,))
+        return False
+
+
+def send_system_notify(title, content, level=0):
+    t = (title or "").replace("'", "''")
+    c = (content or "").replace("'", "''")
+    now = int(time.time())
+    sql = (
+        "WITH ins AS (\n"
+        "  INSERT INTO notify(cat, level, title, content, dateandtime, source)\n"
+        "  VALUES(0, %d, '%s', '%s', %d, 'k40.ups')\n"
+        "  RETURNING id\n"
+        ")\n"
+        "INSERT INTO notify_user(uid, notify_id, read)\n"
+        "SELECT u.uid, ins.id, 0 FROM ins CROSS JOIN "
+        "(SELECT uid FROM users UNION SELECT 1000) u;\n"
+    ) % (int(level), t, c, now)
+    ok = run_psql(sql)
+    log("notify title=%r content=%r ok=%s" % (title, content, ok))
+    return ok
+
+
+def enter_direct_supply(st, cap, charge_max):
+    cur = read_int(CHG_CURR_PATH, 0)
+    icl = read_int(CHG_ICL_PATH, 0)
+    if cur and cur > 0:
+        st["restore_current"] = cur
+    if icl and icl > 0:
+        st["restore_icl"] = icl
+    st["direct_supply_active"] = True
+    st["charge_blocked"] = False
+    st["direct_icl"] = DIRECT_ICL_INIT
+    st["direct_avg_ibat"] = 0
+    st["direct_last_log"] = time.time()
+    write_str(CHG_CURR_PATH, DIRECT_FCC)
+    write_str(CHG_ICL_PATH, DIRECT_ICL_INIT)
+    log("USB direct supply start: cap=%d%% >= max=%d%%, fcc=%d icl=%d (saved fcc=%d icl=%d)" %
+        (cap, charge_max, DIRECT_FCC, DIRECT_ICL_INIT,
+         int(st.get("restore_current") or DEFAULT_NOMINAL_CURR),
+         int(st.get("restore_icl") or DEFAULT_ICL)))
+    return st
+
+
+def exit_direct_supply(st, reason):
+    if not st.get("direct_supply_active"):
+        return st
+    restore_fcc = int(st.get("restore_current") or DEFAULT_NOMINAL_CURR)
+    restore_icl = int(st.get("restore_icl") or DEFAULT_ICL)
+    write_str(CHG_ICL_PATH, restore_icl)
+    write_str(CHG_CURR_PATH, restore_fcc)
+    st["direct_supply_active"] = False
+    st["direct_icl"] = DIRECT_ICL_INIT
+    log("USB direct supply exit: %s, restored fcc=%d icl=%d" % (reason, restore_fcc, restore_icl))
+    return st
+
+
+def control_direct_supply(st, cap):
+    cur = read_int(CHG_CURR_PATH, 0)
+    if cur != DIRECT_FCC:
+        write_str(CHG_CURR_PATH, DIRECT_FCC)
+    icl = int(st.get("direct_icl") or DIRECT_ICL_INIT)
+    icl_now = read_int(CHG_ICL_PATH, icl)
+    if icl_now != icl:
+        write_str(CHG_ICL_PATH, icl)
+    ibat = read_int(BATT_CURR_PATH, 0)
+    if ibat is None:
+        return st
+    avg = int(st.get("direct_avg_ibat") or 0)
+    avg = int(avg * 0.7 + ibat * 0.3)
+    st["direct_avg_ibat"] = avg
+    if avg > DIRECT_DEADBAND or avg < -DIRECT_DEADBAND:
+        steps = int(round((-avg / DIRECT_RATIO) / DIRECT_ICL_STEP))
+        if steps == 0:
+            steps = -1 if avg > 0 else 1
+        steps = max(-6, min(6, steps))
+        new_icl = max(DIRECT_ICL_MIN, min(DIRECT_ICL_MAX, icl + steps * DIRECT_ICL_STEP))
+        if new_icl != icl:
+            st["direct_icl"] = new_icl
+            write_str(CHG_ICL_PATH, new_icl)
+            now = time.time()
+            if now - float(st.get("direct_last_log") or 0) >= 60:
+                st["direct_last_log"] = now
+                log("USB direct supply adjust: cap=%d%% batI=%d avg=%d icl %d -> %d" %
+                    (cap, ibat, avg, icl, new_icl))
+    return st
+
+
+def apply_charging_limit(cfg, st):
+    charge_max = cfg["chargeMax"]
+    charge_min = cfg["chargeMin"]
+    direct_enabled = bool(cfg.get("usbDirectSupply"))
+    cap = read_int(CAP_PATH)
+    online = read_int(CHG_ONLINE_PATH, 0)
+    chg_status = read_str(CHG_STATUS_PATH)
+    if cap is None:
+        return st
+    connected = (online == 1) or chg_status in ("Charging", "Full")
+    cur = read_int(CHG_CURR_PATH, 0)
+
+    if st.get("direct_supply_active"):
+        if not direct_enabled:
+            st = exit_direct_supply(st, "disabled")
+        elif not connected:
+            st = exit_direct_supply(st, "USB unplugged")
+        elif cap <= charge_min:
+            st = exit_direct_supply(st, "cap<=chargeMin")
+        else:
+            return control_direct_supply(st, cap)
+
+    # Disable charging cap when max is 100 (treat as unlimited) unless direct supply is enabled.
+    if charge_max >= 100 and not direct_enabled:
+        if st.get("charge_blocked"):
+            restore = int(st.get("restore_current") or DEFAULT_NOMINAL_CURR)
+            write_str(CHG_CURR_PATH, restore)
+            log("charge limit disabled (max=100), restored current=%d" % restore)
+            st["charge_blocked"] = False
+        return st
+
+    if not st.get("charge_blocked"):
+        # Start blocking or direct supply only when actually connected to a charging source.
+        if cap >= charge_max and connected:
+            if direct_enabled:
+                return enter_direct_supply(st, cap, charge_max)
+            if cur and cur > 0:
+                st["restore_current"] = cur
+            write_str(CHG_CURR_PATH, 0)
+            st["charge_blocked"] = True
+            log("charge limit reached: cap=%d%% >= max=%d%%, stop charging (saved current=%d)" %
+                (cap, charge_max, st["restore_current"]))
+    else:
+        if cap <= charge_min:
+            restore = int(st.get("restore_current") or DEFAULT_NOMINAL_CURR)
+            write_str(CHG_CURR_PATH, restore)
+            st["charge_blocked"] = False
+            log("charge limit resume: cap=%d%% <= min=%d%%, restore current=%d" %
+                (cap, charge_min, restore))
+        elif direct_enabled and connected:
+            st["charge_blocked"] = False
+            return enter_direct_supply(st, cap, charge_max)
+        else:
+            # Driver may reset constant_charge_current_max on cable/charger events.
+            if cur and cur > 0:
+                if connected:
+                    st["restore_current"] = cur
+                write_str(CHG_CURR_PATH, 0)
+                log("re-apply charge stop: cap=%d%%, driver current was %d" % (cap, cur))
+    return st
+
+
+def restore_charge_if_needed(st):
+    if st.get("direct_supply_active"):
+        st = exit_direct_supply(st, "service stop")
+    if st.get("charge_blocked"):
+        restore = int(st.get("restore_current") or DEFAULT_NOMINAL_CURR)
+        write_str(CHG_CURR_PATH, restore)
+        st["charge_blocked"] = False
+        log("restored charge current=%d before exit" % restore)
+
+
+def handle_low_battery(cfg, st):
+    ups_enabled = bool(cfg.get("upsEnabled"))
+    policy = str(cfg.get("shutdownPolicyType") or "").upper()
+    threshold = cfg["lowBattPercent"]
+    cap = read_int(CAP_PATH)
+    online = read_int(CHG_ONLINE_PATH, 0)
+    batt_status = read_str(BATT_STATUS_PATH)
+    charging = (online == 1) or batt_status in ("Charging", "Full")
+
+    if not ups_enabled or policy != "LOWBATT":
+        if st.get("shutdown_deadline"):
+            log("low-battery shutdown canceled: policy disabled or not LOWBATT")
+            st["shutdown_deadline"] = 0
+            st["shutdown_issued"] = False
+        return st
+
+    if cap is None:
+        return st
+
+    condition = (cap < threshold) and not charging
+
+    if not st.get("shutdown_deadline") and not st.get("shutdown_issued"):
+        if condition:
+            send_system_notify("电量提醒", NOTIFY_TEXT)
+            st["shutdown_deadline"] = time.time() + SHUTDOWN_DELAY
+            log("low battery triggered: cap=%d%% < threshold=%d%%, shutdown at %s" %
+                (cap, threshold, time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(st["shutdown_deadline"]))))
+        return st
+
+    if st.get("shutdown_deadline"):
+        if not condition and not st.get("shutdown_issued"):
+            log("low-battery shutdown canceled: cap=%d%% charging=%s threshold=%d%%" %
+                (cap, charging, threshold))
+            send_system_notify("电量提醒", CANCEL_TEXT)
+            st["shutdown_deadline"] = 0
+            return st
+        if time.time() >= st["shutdown_deadline"] and not st.get("shutdown_issued"):
+            st["shutdown_issued"] = True
+            log("low-battery shutdown due: cap=%d%% threshold=%d%%, powering off" % (cap, threshold))
+            try:
+                subprocess.Popen(["systemctl", "poweroff", "--no-block"])
+            except Exception as e:
+                log("poweroff failed: %r" % (e,))
+                try:
+                    subprocess.Popen(["/sbin/shutdown", "-h", "now"])
+                except Exception as e2:
+                    log("shutdown fallback failed: %r" % (e2,))
+    return st
+
+
+def main_loop():
+    global _running
+    log("k40-ups-policy starting")
+    st = load_state()
+    last_cfg = None
+    last_state_save = 0
+    while _running:
+        try:
+            cfg = load_config()
+            if cfg != last_cfg:
+                if last_cfg is not None:
+                    if st.get("direct_supply_active") and (
+                            cfg.get("chargeMax") != last_cfg.get("chargeMax") or
+                            not cfg.get("usbDirectSupply")):
+                        st = exit_direct_supply(st, "config changed")
+                    if (st.get("charge_blocked") and
+                            cfg.get("chargeMax") != last_cfg.get("chargeMax")):
+                        restore = int(st.get("restore_current") or DEFAULT_NOMINAL_CURR)
+                        write_str(CHG_CURR_PATH, restore)
+                        st["charge_blocked"] = False
+                        log("charge max changed %s%% -> %s%%, resume charge evaluation (current=%d)" %
+                            (last_cfg.get("chargeMax"), cfg.get("chargeMax"), restore))
+                log("config loaded: %s" % json.dumps(cfg, ensure_ascii=False))
+                last_cfg = dict(cfg)
+            st = apply_charging_limit(cfg, st)
+            st = handle_low_battery(cfg, st)
+            now = time.time()
+            if now - last_state_save >= 2:
+                save_json(STATE_PATH, st)
+                last_state_save = now
+        except Exception as e:
+            log("loop exception: %r" % (e,))
+        time.sleep(1)
+
+
+def on_term(signum, frame):
+    global _running
+    _running = False
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, on_term)
+    signal.signal(signal.SIGINT, on_term)
+    try:
+        # If config missing, initialize it before loop.
+        load_config()
+        main_loop()
+    finally:
+        st = load_state()
+        # Restore charging current on clean service stop (but not during poweroff).
+        try:
+            if not st.get("shutdown_issued"):
+                restore_charge_if_needed(st)
+                save_json(STATE_PATH, st)
+        except Exception:
+            pass
+        log("k40-ups-policy stopped")

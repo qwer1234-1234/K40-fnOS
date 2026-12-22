@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""K40 fnOS power-key and screen control.
+
+Single short press of the power key toggles the display on/off.
+Holding the power key for at least 3 seconds triggers a graceful poweroff.
+While the display stays on for 5 minutes continuously, it turns off automatically.
+"""
+
+import glob
+import os
+import select
+import signal
+import struct
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+BACKLIGHT_ROOT = Path('/sys/class/backlight')
+STATE_DIR = Path('/run/k40-powerkey')
+STATE_FILE = STATE_DIR / 'screen'
+BRIGHT_FILE = STATE_DIR / 'brightness'
+
+SCREEN_TIMEOUT = float(os.environ.get('K40_SCREEN_TIMEOUT', '300'))
+LONG_PRESS_SECONDS = float(os.environ.get('K40_LONGPRESS_SECONDS', '3.0'))
+EVENT_STRUCT = struct.Struct('llHHi')
+EV_KEY = 1
+KEY_POWER = 116
+
+
+def log(message):
+    print(time.strftime('%Y-%m-%d %H:%M:%S'), message, flush=True)
+
+
+def ensure_state_dir():
+    try:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+    except Exception:
+        pass
+
+
+def find_backlight():
+    candidates = sorted(BACKLIGHT_ROOT.glob('*'))
+    if not candidates:
+        return None
+    for path in candidates:
+        if 'dsi' in path.name:
+            return path
+    return candidates[0]
+
+
+def read_int(path, default=0):
+    try:
+        return int(path.read_text().strip())
+    except Exception:
+        return default
+
+
+def write_value(path, value):
+    try:
+        if str(path).startswith(str(STATE_DIR)):
+            ensure_state_dir()
+        path.write_text(str(value))
+        return True
+    except Exception as exc:
+        log(f'write {path} failed: {exc}')
+        return False
+
+
+def screen_is_on(bl):
+    if bl is None:
+        return False
+    brightness = read_int(bl / 'brightness', 0)
+    bl_power = read_int(bl / 'bl_power', 1)
+    return brightness > 0 and bl_power == 0
+
+
+def screen_off(bl):
+    if bl is None:
+        return False
+    ensure_state_dir()
+    current = read_int(bl / 'brightness', 0)
+    if current > 0:
+        write_value(BRIGHT_FILE, current)
+    write_value(bl / 'brightness', 0)
+    write_value(bl / 'bl_power', 1)
+    write_value(STATE_FILE, 'off')
+    return True
+
+
+def screen_on(bl):
+    if bl is None:
+        return False
+    ensure_state_dir()
+    saved = read_int(BRIGHT_FILE, 0)
+    if saved <= 0:
+        max_b = read_int(bl / 'max_brightness', 2047)
+        saved = max(1, max_b // 2)
+    write_value(bl / 'bl_power', 0)
+    write_value(bl / 'brightness', saved)
+    write_value(STATE_FILE, 'on')
+    return True
+
+
+def toggle_screen(bl):
+    if screen_is_on(bl):
+        screen_off(bl)
+        return 'off'
+    screen_on(bl)
+    return 'on'
+
+
+def find_power_event():
+    for inp in sorted(glob.glob('/sys/class/input/input*')):
+        try:
+            name = Path(inp, 'name').read_text().strip()
+        except Exception:
+            continue
+        if name != 'pm8941_pwrkey':
+            continue
+        events = sorted(glob.glob(os.path.join(inp, 'event*')))
+        if events:
+            return '/dev/input/' + os.path.basename(events[0])
+    return None
+
+
+def run_daemon():
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    signal.signal(signal.SIGINT, lambda *_: sys.exit(0))
+
+    bl = None
+    while bl is None:
+        bl = find_backlight()
+        if bl is None:
+            time.sleep(1)
+
+    event_path = None
+    while event_path is None:
+        event_path = find_power_event()
+        if event_path is None:
+            time.sleep(1)
+
+    log(f'started: backlight={bl}, event={event_path}, timeout={SCREEN_TIMEOUT}s, longpress={LONG_PRESS_SECONDS}s')
+    fd = os.open(event_path, os.O_RDONLY | os.O_NONBLOCK)
+
+    state_on = screen_is_on(bl)
+    write_value(STATE_FILE, 'on' if state_on else 'off')
+    last_on = time.monotonic()
+    pressed_at = None
+    long_fired = False
+    shutdown_issued = False
+
+    while True:
+        now = time.monotonic()
+        actual_on = screen_is_on(bl)
+        if actual_on != state_on:
+            state_on = actual_on
+            if state_on:
+                last_on = now
+                log('screen on (external change)')
+        timeout = 0.2
+        if pressed_at is not None and not long_fired:
+            timeout = min(timeout, max(0.0, pressed_at + LONG_PRESS_SECONDS - now))
+        if state_on:
+            timeout = min(timeout, max(0.0, last_on + SCREEN_TIMEOUT - now))
+
+        try:
+            readable, _, _ = select.select([fd], [], [], max(0.0, timeout))
+        except InterruptedError:
+            continue
+
+        if readable:
+            try:
+                data = os.read(fd, EVENT_STRUCT.size * 64)
+            except BlockingIOError:
+                data = b''
+            offset = 0
+            while offset + EVENT_STRUCT.size <= len(data):
+                _, _, ev_type, code, value = EVENT_STRUCT.unpack_from(data, offset)
+                offset += EVENT_STRUCT.size
+                if ev_type != EV_KEY or code != KEY_POWER:
+                    continue
+                if value == 1:
+                    pressed_at = time.monotonic()
+                    long_fired = False
+                    shutdown_issued = False
+                elif value == 0:
+                    if pressed_at is not None:
+                        duration = time.monotonic() - pressed_at
+                        pressed_at = None
+                        if not long_fired:
+                            if duration >= 0.03:
+                                new_state = toggle_screen(bl)
+                                state_on = new_state == 'on'
+                                if state_on:
+                                    last_on = time.monotonic()
+                                log(f'short press {duration:.3f}s -> screen {new_state}')
+                        long_fired = False
+
+        now = time.monotonic()
+        if pressed_at is not None and not long_fired and not shutdown_issued:
+            if now - pressed_at >= LONG_PRESS_SECONDS:
+                long_fired = True
+                shutdown_issued = True
+                log(f'long press reached {LONG_PRESS_SECONDS:.1f}s -> poweroff')
+                try:
+                    subprocess.Popen(['/usr/bin/systemctl', 'poweroff', '--no-block'])
+                except Exception as exc:
+                    log(f'poweroff failed: {exc}')
+
+        if state_on and not shutdown_issued:
+            if time.monotonic() - last_on >= SCREEN_TIMEOUT:
+                screen_off(bl)
+                state_on = False
+                log(f'screen on for {SCREEN_TIMEOUT:.0f}s -> auto screen off')
+
+
+def print_status(bl):
+    if bl is None:
+        print('backlight: not found')
+        return
+    brightness = read_int(bl / 'brightness', 0)
+    actual = read_int(bl / 'actual_brightness', 0)
+    bl_power = read_int(bl / 'bl_power', 0)
+    max_b = read_int(bl / 'max_brightness', 0)
+    print(f'backlight={bl.name} state={"on" if brightness > 0 and bl_power == 0 else "off"} brightness={brightness} actual={actual} max={max_b} bl_power={bl_power}')
+
+
+def main():
+    if len(sys.argv) < 2:
+        print('usage: k40-powerkey {daemon|on|off|toggle|status}')
+        return 2
+    cmd = sys.argv[1]
+    bl = find_backlight()
+    if cmd == 'daemon':
+        run_daemon()
+    elif cmd == 'on':
+        screen_on(bl)
+        print('screen: on')
+    elif cmd == 'off':
+        screen_off(bl)
+        print('screen: off')
+    elif cmd == 'toggle':
+        print('screen:', toggle_screen(bl))
+    elif cmd == 'status':
+        print_status(bl)
+    else:
+        print('usage: k40-powerkey {daemon|on|off|toggle|status}')
+        return 2
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

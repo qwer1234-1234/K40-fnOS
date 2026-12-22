@@ -1,0 +1,18 @@
+# build outputs
+allinone-bat/dist/
+allinone-bat/_verify_extract/
+__pycache__/
+*.pyc
+
+# local release artifacts
+release-assets/
+*.zip
+*.zip.001
+*.zip.002
+*.tar.gz
+
+# OS/editor
+Thumbs.db
+.DS_Store
+.idea/
+.vscode/
