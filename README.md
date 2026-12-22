@@ -55,6 +55,17 @@ Redmi K40 搭载骁龙 870（SM8250）、Adreno 650 GPU、QCA6390 Wi-Fi、SDX55M
 
 ---
 
+## 相关文章与视频
+
+| 类型 | 内容 |
+|---|---|
+| 酷安文章 | [红米 K40 刷入飞牛 fnOS 分享](https://www.coolapk.com/feed/75729921?s=NmUxMWQ5NDUxMTIyM2RiZzZiMmE2M2Izega1673) |
+| 哔哩哔哩视频 | [红米K40刷入原生飞牛FNOS ARM版 非虚拟机，刷机包见视频简介末尾](https://b23.tv/C9zsh3F) |
+
+> 以上为第三方社区分享内容，页面说明和下载方式可能随发布时间变化；刷机包、修复脚本与校验值请以本仓库 Releases 和文档为准。
+
+---
+
 ## 适用设备与环境
 
 | 项目 | 要求 / 已验证值 |

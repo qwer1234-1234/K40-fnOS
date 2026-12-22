@@ -55,6 +55,17 @@ The image carries **no personal data from the original phone**: Wi-Fi profiles, 
 
 ---
 
+## Community Articles & Videos
+
+| Type | Content |
+|---|---|
+| Coolapk post | [Redmi K40 fnOS installation share](https://www.coolapk.com/feed/75729921?s=NmUxMWQ5NDUxMTIyM2RiZzZiMmE2M2Izega1673) |
+| Bilibili video | [Redmi K40: native fnOS ARM version, non-VM — flash package in the video description](https://b23.tv/C9zsh3F) |
+
+> These are third-party community posts; their descriptions and download links may change over time. For the flash package, fix scripts and checksums, always refer to this repository's Releases and documentation.
+
+---
+
 ## Supported Device & Environment
 
 | Item | Requirement / Verified value |
