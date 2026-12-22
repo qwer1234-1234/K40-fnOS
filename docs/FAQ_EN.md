@@ -20,7 +20,7 @@ The same default: `admin` / `admin1234567891011`. Change it after first login an
 GitHub limits each asset to 2 GiB, so Releases split it into `.zip.001` and `.zip.002`. Merge first in Windows CMD:
 
 ```bat
-copy /b K40-fnOS-通用刷机包.zip.001 + K40-fnOS-通用刷机包.zip.002 K40-fnOS-通用刷机包.zip
+copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.zip
 ```
 
 Do not extract `.001` directly.
@@ -42,7 +42,7 @@ If slot A Android is intact, it boots normally. Do not erase or overwrite `boot_
 
 ### Q6. fnOS “Settings” crashes or errors when opened.
 
-Run the latest `K40-飞牛全套修复设置.bat`, which replaces `Setting-k40hw.js` and `index-D1auxRov.js` and patches nginx `/k40-assets/`. Hard-refresh the browser (Ctrl+F5) or clear cache. If it still fails:
+Run the latest `K40-fnOS-allinone-fixes.bat`, which replaces `Setting-k40hw.js` and `index-D1auxRov.js` and patches nginx `/k40-assets/`. Hard-refresh the browser (Ctrl+F5) or clear cache. If it still fails:
 
 1. Confirm the BAT reported the frontend/nginx patch succeeded.
 2. Check `/var/backups/k40-allinone/<timestamp>/`.

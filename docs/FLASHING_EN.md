@@ -90,7 +90,7 @@ Privacy-cleaned generic fnOS rootfs snapshot (no `/vol1` user files, logs or bui
 
 ## 6. Companion Patch BAT
 
-After booting fnOS, run **`K40-飞牛全套修复设置.bat`** on a Windows PC in the same LAN:
+After booting fnOS, run **`K40-fnOS-allinone-fixes.bat`** on a Windows PC in the same LAN:
 
 - Enter K40 IP and username (default `admin`), then the password when prompted.
 - The script fetches the SSH host key fingerprint automatically, connects, elevates with `sudo`, and installs patches.

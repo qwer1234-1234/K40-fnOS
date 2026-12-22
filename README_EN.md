@@ -5,7 +5,7 @@
 An unofficial community port of **fnOS (Feiniu NAS OS)** for **Redmi K40 / K40 5G / POCO F3 / Mi 11X (codename alioth, Snapdragon 870)**. This repository contains:
 
 - A flashable **K40 fnOS generic package** for slot A/B (kernel, initramfs, drivers, firmware and a privacy-cleaned rootfs)
-- The Windows **`K40-飞牛全套修复设置.bat`** all-in-one patch and its complete source code
+- The Windows **`K40-fnOS-allinone-fixes.bat`** all-in-one patch and its complete source code
 - Privacy-cleaning and first-boot initialization scripts
 - Detailed Chinese/English flashing, features, limitations and FAQ documentation
 
@@ -35,14 +35,14 @@ Prebuilt binaries are attached to **Releases**:
 
 | Asset | Description |
 |---|---|
-| `K40-fnOS-通用刷机包.zip.001` + `.002` | Complete flash package (split because it exceeds GitHub's 2 GiB per-asset limit) |
-| `K40-飞牛全套修复设置.bat` | All-in-one Windows patch script |
+| `K40-fnOS-flashpkg.zip.001` + `.002` | Complete flash package (split because it exceeds GitHub's 2 GiB per-asset limit) |
+| `K40-fnOS-allinone-fixes.bat` | All-in-one Windows patch script |
 | `SHA256SUMS.txt` | Release checksums |
 
 **Join the split package on Windows CMD:**
 
 ```bat
-copy /b K40-fnOS-通用刷机包.zip.001 + K40-fnOS-通用刷机包.zip.002 K40-fnOS-通用刷机包.zip
+copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.zip
 ```
 
 Extract the joined ZIP and double-click `安装飞牛.bat`. Do not extract `.001` directly.
@@ -57,7 +57,7 @@ Extract the joined ZIP and double-click `安装飞牛.bat`. Do not extract `.001
 4. **Boot**: slot A normally boots fnOS. For slot B, power off and hold **Volume Up + Power** to boot through Recovery.
 5. **Log in**: open `http://<phone-ip>:5666`, log in with `admin` / `admin1234567891011`, change the password immediately, and connect your own Wi-Fi.
 6. **Create a storage pool**: use `fnos_vol` in fnOS Storage.
-7. **Apply patches**: on a Windows PC in the same LAN, run `K40-飞牛全套修复设置.bat`, enter the K40 IP, username (default `admin`) and password. The script connects over SSH, elevates with `sudo`, and installs everything.
+7. **Apply patches**: on a Windows PC in the same LAN, run `K40-fnOS-allinone-fixes.bat`, enter the K40 IP, username (default `admin`) and password. The script connects over SSH, elevates with `sudo`, and installs everything.
 
 See [Flashing guide](docs/FLASHING_EN.md) for details.
 
@@ -124,7 +124,7 @@ python build_bat.py
 python verify_bat.py
 ```
 
-Output: `allinone-bat/dist/K40-飞牛全套修复设置.bat`. See [Building from source](docs/BUILD_EN.md) for boot image and rootfs packaging.
+Output: `allinone-bat/dist/K40-fnOS-allinone-fixes.bat`. See [Building from source](docs/BUILD_EN.md) for boot image and rootfs packaging.
 
 ---
 

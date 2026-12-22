@@ -1,3 +1,5 @@
+> **Release asset names are ASCII** (`K40-fnOS-flashpkg.zip.001/.002`, `K40-fnOS-allinone-fixes.bat`) because GitHub strips non-ASCII characters from release asset names. Local build outputs use the Chinese names shown below.
+
 # Building from Source
 
 This page explains how to rebuild the BAT, boot image and flash package from this repository.
@@ -126,18 +128,18 @@ tools/
     write_boot.sh
 ```
 
-Create `K40-fnOS-通用刷机包.zip`. Since it exceeds GitHub's 2 GiB asset limit, split on Linux:
+Create `K40-fnOS-flashpkg.zip`. Since it exceeds GitHub's 2 GiB asset limit, split on Linux:
 
 ```bash
-split -b 1900M K40-fnOS-通用刷机包.zip K40-fnOS-通用刷机包.zip.part-
-mv K40-fnOS-通用刷机包.zip.part-aa K40-fnOS-通用刷机包.zip.001
-mv K40-fnOS-通用刷机包.zip.part-ab K40-fnOS-通用刷机包.zip.002
+split -b 1900M K40-fnOS-flashpkg.zip K40-fnOS-flashpkg.zip.part-
+mv K40-fnOS-flashpkg.zip.part-aa K40-fnOS-flashpkg.zip.001
+mv K40-fnOS-flashpkg.zip.part-ab K40-fnOS-flashpkg.zip.002
 ```
 
 Users join on Windows:
 
 ```bat
-copy /b K40-fnOS-通用刷机包.zip.001 + K40-fnOS-通用刷机包.zip.002 K40-fnOS-通用刷机包.zip
+copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.zip
 ```
 
 Finally record SHA256 values in `docs/CHECKSUMS.md` and the Release `SHA256SUMS.txt`.

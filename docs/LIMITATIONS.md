@@ -107,10 +107,10 @@
 
 ## 七、发布包拆分与校验
 
-- 完整刷机包超过 GitHub 单文件 2 GiB 限制，Release 中拆分为 `K40-fnOS-通用刷机包.zip.001` 与 `.002`。
+- 完整刷机包超过 GitHub 单文件 2 GiB 限制，Release 中拆分为 `K40-fnOS-flashpkg.zip.001` 与 `.002`。
 - 下载后必须先合并再解压：
   ```bat
-  copy /b K40-fnOS-通用刷机包.zip.001 + K40-fnOS-通用刷机包.zip.002 K40-fnOS-通用刷机包.zip
+  copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.zip
   ```
 - 合并后 ZIP 内仍有 `payload\checksums.sha256`，安装脚本启动时会自动校验 `fnos-rootfs.tar.gz` 与 `boot-fnos-generic.img` 的 SHA256。
 - 校验值见 [CHECKSUMS.md](CHECKSUMS.md)。

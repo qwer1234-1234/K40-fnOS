@@ -20,7 +20,7 @@
 GitHub 单文件限制 2 GiB，所以 Release 拆成 `.zip.001` 和 `.zip.002`。先在 Windows CMD 合并再解压：
 
 ```bat
-copy /b K40-fnOS-通用刷机包.zip.001 + K40-fnOS-通用刷机包.zip.002 K40-fnOS-通用刷机包.zip
+copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.zip
 ```
 
 不要直接解压 `.001`。
@@ -42,7 +42,7 @@ A 槽 Android 未被覆盖时会直接回到 Android。注意不要清除或覆�
 
 ### Q6. 打开飞牛「系统设置」就报错闪退怎么办？
 
-先运行最新的 `K40-飞牛全套修复设置.bat`，它会替换 `Setting-k40hw.js` 与 `index-D1auxRov.js` 并修复 nginx `/k40-assets/` 路径。完成后在浏览器强制刷新（Ctrl+F5）或清缓存。若仍报错：
+先运行最新的 `K40-fnOS-allinone-fixes.bat`，它会替换 `Setting-k40hw.js` 与 `index-D1auxRov.js` 并修复 nginx `/k40-assets/` 路径。完成后在浏览器强制刷新（Ctrl+F5）或清缓存。若仍报错：
 
 1. 确认 BAT 输出 `前端与 nginx 渲染配置已生效`；
 2. 检查 `/var/backups/k40-allinone/<时间戳>/` 是否有备份；

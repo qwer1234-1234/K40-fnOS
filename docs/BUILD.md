@@ -1,3 +1,5 @@
+> **Release 附件名使用 ASCII**（`K40-fnOS-flashpkg.zip.001/.002`、`K40-fnOS-allinone-fixes.bat`），因为 GitHub 会移除 Release 附件名中的非 ASCII 字符；本地构建产物仍使用下文的原始中文名。
+
 # 源码构建
 
 本页说明如何从仓库源码重建 BAT、boot 镜像与刷机包。
@@ -130,18 +132,18 @@ tools/
     write_boot.sh
 ```
 
-压缩为 `K40-fnOS-通用刷机包.zip`。由于超过 GitHub 2 GiB 单文件限制，在 Linux 下切分：
+压缩为 `K40-fnOS-flashpkg.zip`。由于超过 GitHub 2 GiB 单文件限制，在 Linux 下切分：
 
 ```bash
-split -b 1900M K40-fnOS-通用刷机包.zip K40-fnOS-通用刷机包.zip.part-
-mv K40-fnOS-通用刷机包.zip.part-aa K40-fnOS-通用刷机包.zip.001
-mv K40-fnOS-通用刷机包.zip.part-ab K40-fnOS-通用刷机包.zip.002
+split -b 1900M K40-fnOS-flashpkg.zip K40-fnOS-flashpkg.zip.part-
+mv K40-fnOS-flashpkg.zip.part-aa K40-fnOS-flashpkg.zip.001
+mv K40-fnOS-flashpkg.zip.part-ab K40-fnOS-flashpkg.zip.002
 ```
 
 Windows 用户合并（见 README/FLASHING）：
 
 ```bat
-copy /b K40-fnOS-通用刷机包.zip.001 + K40-fnOS-通用刷机包.zip.002 K40-fnOS-通用刷机包.zip
+copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.zip
 ```
 
 最后把各资产 SHA256 写入 `docs/CHECKSUMS.md` 与 Release 的 `SHA256SUMS.txt`。

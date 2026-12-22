@@ -5,7 +5,7 @@
 将 **飞牛 fnOS** 移植到 **Redmi K40 / K40 5G / POCO F3 / Mi 11X（代号 alioth，骁龙 870）** 的非官方社区项目。仓库包含：
 
 - 可刷入 A/B 槽的 **K40 飞牛 fnOS 通用刷机包**（内核、initramfs、完整驱动/固件与清理后的 rootfs）
-- 一键安装全部修复的 **`K40-飞牛全套修复设置.bat`** 及其完整源码
+- 一键安装全部修复的 **`K40-fnOS-allinone-fixes.bat`** 及其完整源码
 - 隐私清理与首次开机自初始化脚本
 - 详细的中英文刷机、功能、限制与 FAQ 文档
 
@@ -35,14 +35,14 @@
 
 | 文件 | 说明 |
 |---|---|
-| `K40-fnOS-通用刷机包.zip.001` + `.002` | 完整刷机包（> 2 GiB，按 GitHub 限制拆分） |
-| `K40-飞牛全套修复设置.bat` | 一键修复设置脚本（Windows） |
+| `K40-fnOS-flashpkg.zip.001` + `.002` | 完整刷机包（> 2 GiB，按 GitHub 限制拆分） |
+| `K40-fnOS-allinone-fixes.bat` | 一键修复设置脚本（Windows） |
 | `SHA256SUMS.txt` | 发布文件校验值 |
 
 **合并拆分包（Windows CMD）：**
 
 ```bat
-copy /b K40-fnOS-通用刷机包.zip.001 + K40-fnOS-通用刷机包.zip.002 K40-fnOS-通用刷机包.zip
+copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.zip
 ```
 
 合并后解压，双击 `安装飞牛.bat` 即可。不要直接解压 `.001`。
@@ -57,7 +57,7 @@ copy /b K40-fnOS-通用刷机包.zip.001 + K40-fnOS-通用刷机包.zip.002 K40-
 4. **启动**：A 槽通常正常开机进入 fnOS；B 槽关机后长按 **音量上 + 电源键** 走 Recovery 路径启动。
 5. **登录**：访问 `http://<手机IP>:5666`，使用默认账号 `admin` / `admin1234567891011` 登录，立即修改密码并连接自己的 WiFi。
 6. **创建存储池**：在 fnOS【存储空间】中用 `fnos_vol` 创建存储池。
-7. **安装修复补丁**：在 Windows 电脑运行 `K40-飞牛全套修复设置.bat`，输入 K40 局域网 IP、用户名（默认 admin）和密码，脚本自动提权安装全部功能。
+7. **安装修复补丁**：在 Windows 电脑运行 `K40-fnOS-allinone-fixes.bat`，输入 K40 局域网 IP、用户名（默认 admin）和密码，脚本自动提权安装全部功能。
 
 详细步骤见 [刷机说明](docs/FLASHING.md)。
 
@@ -133,7 +133,7 @@ python build_bat.py
 python verify_bat.py
 ```
 
-输出位于 `allinone-bat/dist/K40-飞牛全套修复设置.bat`。Boot 镜像与 rootfs 清理/打包方法见 [源码构建](docs/BUILD.md)。
+输出位于 `allinone-bat/dist/K40-fnOS-allinone-fixes.bat`。Boot 镜像与 rootfs 清理/打包方法见 [源码构建](docs/BUILD.md)。
 
 ---
 

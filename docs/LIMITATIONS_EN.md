@@ -106,10 +106,10 @@ Read this before flashing. This is an unofficial community port, not a product s
 
 ## 7. Split Release & Verification
 
-- The full package exceeds GitHub's 2 GiB per-file limit, so Releases contain `K40-fnOS-通用刷机包.zip.001` and `.002`.
+- The full package exceeds GitHub's 2 GiB per-file limit, so Releases contain `K40-fnOS-flashpkg.zip.001` and `.002`.
 - Merge before extracting:
   ```bat
-  copy /b K40-fnOS-通用刷机包.zip.001 + K40-fnOS-通用刷机包.zip.002 K40-fnOS-通用刷机包.zip
+  copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.zip
   ```
 - The installer verifies SHA256 of `fnos-rootfs.tar.gz` and `boot-fnos-generic.img` against `payload\checksums.sha256` before writing.
 - See [CHECKSUMS.md](CHECKSUMS.md).

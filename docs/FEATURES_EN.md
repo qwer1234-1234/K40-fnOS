@@ -1,6 +1,6 @@
 # Features & Patch Details
 
-This document describes the underlying flash-package support and everything installed by `K40-飞牛全套修复设置.bat`, including file locations and caveats.
+This document describes the underlying flash-package support and everything installed by `K40-fnOS-allinone-fixes.bat`, including file locations and caveats.
 
 ---
 
@@ -48,7 +48,7 @@ Removed from rootfs: original Wi-Fi profiles/passwords, SSH `authorized_keys`, N
 
 ## 2. All-in-One BAT Flow
 
-`K40-飞牛全套修复设置.bat` is a self-extracting batch file (GBK encoding for Chinese Windows CMD):
+`K40-fnOS-allinone-fixes.bat` is a self-extracting batch file (GBK encoding for Chinese Windows CMD):
 
 1. Prompts for K40 fnOS LAN IP and validates it.
 2. Prompts for username, default `admin` on empty input.
