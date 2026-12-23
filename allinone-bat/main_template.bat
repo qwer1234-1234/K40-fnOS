@@ -6,6 +6,7 @@ echo ============================================================
 echo   K40 飞牛 fnOS 综合修复设置
 echo   适用：使用前面 K40 飞牛通用刷机包刷入的系统
 echo   包含：电源键/自动熄屏、CPU/GPU/内存显示、进程/服务列表、UPS 电池策略与 USB 直供、右侧电量状态栏
+echo         控制台固定 logo/IP 与滚动日志、应用中心安装包目录权限自动修复（DDNS-GO 等）
 echo ============================================================
 echo.
 
@@ -86,6 +87,16 @@ call :upload "Setting-k40hw.js" "Setting-k40hw.js"
 if errorlevel 1 goto upload_failed
 call :upload "index-D1auxRov.js" "index-D1auxRov.js"
 if errorlevel 1 goto upload_failed
+call :upload "k40-console-header" "k40-console-header"
+if errorlevel 1 goto upload_failed
+call :upload "k40-console-header.service" "k40-console-header.service"
+if errorlevel 1 goto upload_failed
+call :upload "10-k40-header.conf" "10-k40-header.conf"
+if errorlevel 1 goto upload_failed
+call :upload "k40-appcenter-permfix" "k40-appcenter-permfix"
+if errorlevel 1 goto upload_failed
+call :upload "k40-appcenter-permfix.service" "k40-appcenter-permfix.service"
+if errorlevel 1 goto upload_failed
 call :upload "k40-allinone-install.sh" "k40-allinone-install.sh"
 if errorlevel 1 goto upload_failed
 echo [OK] 组件上传完成。
@@ -104,7 +115,9 @@ echo   1. 电源键：单击切换亮屏/熄屏，长按 3 秒关机，亮屏 5 
 echo   2. 设备信息：CPU/GPU 型号、架构与核心数、内存规格与频率正常显示
 echo   3. 资源管理：进程与服务列表正常显示
 echo   4. UPS：充电上下限；可选 USB 直供（达到充电上限后保持电池几乎不充不放）；低电量百分比触发通知，2 分钟后自动关机；右侧状态栏显示电量/UPS规则/供电
-echo   5. 旧文件已自动备份，相关服务已设置为开机自启
+echo   5. 控制台固定显示：顶部始终保留 fnOS logo/登录 IP/Web UI，系统日志只在下方滚动
+echo   6. 应用中心权限修复：自动修复 *-tpk 安装包及 DDNS-GO 目录权限，避免安装报 permission denied / 执行脚本出错
+echo   7. 旧文件已自动备份，相关服务已设置为开机自启
 echo   注意：若后续升级 fnOS 大版本，重新运行本 BAT 即可恢复补丁
 echo ============================================================
 goto cleanup_ok

@@ -172,7 +172,75 @@ fnOS → **系统设置 → 电源和硬件 → UPS**：
 
 ---
 
-## 七、安装文件与备份
+## 七、控制台顶部固定 logo / 登录 IP 与滚动日志
+
+### 1. 解决的问题
+
+K40 作为 NAS 运行时，物理屏幕（tty1）会不断输出内核与 systemd 日志，把最上方的 fnOS logo、登录 IP 和 Web UI 地址刷走，导致需要看屏幕确认 IP 时看不到关键信息。
+
+### 2. 实现方式
+
+- `/usr/local/bin/k40-console-header`：Python 守护脚本，读取 `/etc/issue` 解析 logo、OS version、Hostname、IPv4 与 Web UI 端口，在 tty1 顶部固定绘制标题；
+- `/etc/systemd/system/k40-console-header.service`：由 systemd 管理、开机自启，`Before=getty@tty1.service`；
+- `/etc/systemd/system/getty@tty1.service.d/10-k40-header.conf`：为 getty 增加 `Wants/After=k40-console-header.service`，并设置 `TTYReset=no`、`TTYVHangup=no`、`TTYVTDisallocate=no`；
+- 安装脚本会在现有 `getty@tty1.service.d/override.conf` 的 `agetty` 命令中补充 `-i`（已存在则跳过），防止 getty 启动时清屏；修改前会备份到 `/var/backups/k40-allinone/<时间戳>/`。
+
+### 3. 显示与刷新行为
+
+- 顶部固定区约 14 行，依次为 fnOS logo、OS version、Hostname、所有 IPv4 行、`Web UI: http://<主IP>:<端口>` 以及 `K40 SYSTEM LOG` 分隔线；
+- 通过 DECSTBM 设置滚动区域（`top=h+1` 到底部），系统日志只在下方滚动，不会覆盖顶部标题；
+- 使用 `/dev/vcsa1` 检测顶部标题是否仍然存在，并每 1.5 秒检查 `/etc/issue`、终端尺寸变化；IP 修改后会重新绘制；
+- 重绘时临时降低 `printk` console loglevel，避免绘制过程被内核日志打断，完成后恢复原值；
+- 日志颜色：logo 青色、系统信息白色、IP 绿色、Web UI 黄色、分隔线蓝色。
+
+### 4. 验证与注意事项
+
+- 状态：`systemctl status k40-console-header.service`，日志：`journalctl -u k40-console-header -n 50`；
+- 该功能依赖 tty1 与 `/dev/vcsa1`，仅影响本机物理屏幕输出，不影响 SSH 和 Web 管理；
+- 如果 fnOS 升级覆盖了 getty 配置，重新运行 BAT 即可恢复；若登录提示仍清屏，检查 `override.conf` 中是否包含 `agetty -i` 以及 `10-k40-header.conf` 是否存在。
+
+---
+
+## 八、应用中心安装包目录权限自动修复（DDNS-GO 等）
+
+### 1. 问题现象与原因
+
+在应用中心安装 DDNS-GO 6.18.3 时会反复失败，报错类似：
+
+```text
+fork/exec /vol1/appcenter-downloads/DDNS-GO-6.18.3-tpk/cmd/install_init: permission denied
+```
+
+错误码 10237，应用界面可能只显示“执行脚本出错且原因未知”。原因是 DDNS-GO 包 `config/privilege` 声明了 `"run-as": "package"`，需要以 `DDNS-GO` 用户执行安装脚本；但应用中心每次解压后，安装包外层目录权限可能变成 `644`（缺少 `x` 位），且父目录 `/vol1/appcenter-downloads` 若为 `750 root:root` 或缺少 other 执行位，`DDNS-GO` 用户无法进入目录执行 `cmd/install_init`。并非所有应用都会触发，取决于包目录权限及是否声明 `run-as: package`。
+
+### 2. 修复方式
+
+- `/usr/local/bin/k40-appcenter-permfix`：Python 守护脚本，通过 ctypes 调用 libc inotify 监听 `/vol1/appcenter-downloads`；
+- 监控目标：
+  - `/vol1/appcenter-downloads/*-tpk`（覆盖所有应用安装包目录，不再局限于 DDNS-GO）；
+  - `/vol1/@appcenter/DDNS-GO`、`/vol1/@appdata/DDNS-GO`、`/vol1/@appmeta/DDNS-GO`；
+- 对缺少执行位的目录自动 `chmod | 0o111`（如 `644 → 755`）；对 `server/ddns-go-*` 可执行文件补执行位；确保 `/vol1/appcenter-downloads` 至少具备 other 执行位（`711/751`）；
+- 采用事件驱动（inotify 事件唤醒）加 1 秒周期兜底扫描，新建目录/解压文件后可快速修复，空闲时占用 CPU 很低；
+- `/etc/systemd/system/k40-appcenter-permfix.service`：开机自启，异常自动重启。
+
+### 3. 验证方法
+
+```bash
+systemctl status k40-appcenter-permfix.service
+journalctl -u k40-appcenter-permfix -n 50 --no-pager
+```
+
+也可以手动把测试目录改成 `644`，约 1 秒内会被恢复为 `755`。修复后重新在应用中心安装 DDNS-GO 即可成功；安装完成后默认监听 `9876` 端口。
+
+### 4. 注意事项
+
+- 该修复只补充目录/可执行文件缺少的权限位，不改变所有者，不修改用户数据；
+- 默认路径基于存储池位于 `/vol1`；如果你的存储池挂载在其他路径，需要修改脚本中的 `BASE` 与 `TARGET_GLOBS`；
+- 权限修复只适用于“缺少 x 位导致无法进入/执行”的情况；若遇到 SELinux、只读挂载或磁盘满等其他错误，请查看 `journalctl` 和应用中心日志。
+
+---
+
+## 九、安装文件与备份
 
 ### 目标机主要文件
 
@@ -189,6 +257,12 @@ fnOS → **系统设置 → 电源和硬件 → UPS**：
 | `/usr/local/bin/k40-ups-policy` | 充电/UPS/直供策略守护 |
 | `/etc/systemd/system/k40-ups-policy.service` | 策略服务 |
 | `/var/lib/k40/ups-policy.json` | 当前 UPS 配置 |
+| `/usr/local/bin/k40-console-header` | 控制台顶部固定标题守护脚本 |
+| `/etc/systemd/system/k40-console-header.service` | 控制台标题服务 |
+| `/etc/systemd/system/getty@tty1.service.d/10-k40-header.conf` | getty tty1 附加配置 |
+| `/etc/systemd/system/getty@tty1.service.d/override.conf` | getty tty1 原配置（自动补充 `agetty -i`） |
+| `/usr/local/bin/k40-appcenter-permfix` | 应用中心权限修复守护脚本 |
+| `/etc/systemd/system/k40-appcenter-permfix.service` | 应用中心权限修复服务 |
 
 ### 备份与回退
 
@@ -198,7 +272,7 @@ fnOS → **系统设置 → 电源和硬件 → UPS**：
 
 ---
 
-## 八、功耗参考
+## 十、功耗参考
 
 在测试设备上（K40，fnOS 待机、关闭屏幕、USB 供电）实测：
 

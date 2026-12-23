@@ -126,7 +126,7 @@ Yes, but it is not carried over. Connect your Wi-Fi in fnOS network settings aft
 
 ### Q18. Does using a newer BAT over an older version cause problems?
 
-No. The BAT backs up files it overwrites to `/var/backups/k40-allinone/<timestamp>/`, reapplies patches and restarts services. Already-patched `resmon_service` is detected and skipped. Old backup directories are kept.
+No. The BAT backs up files it overwrites to `/var/backups/k40-allinone/<timestamp>/`, reapplies patches and restarts services. Already-patched `resmon_service` is detected and skipped; new services such as `k40-console-header` and `k40-appcenter-permfix` are installed and enabled at boot. Old backup directories are kept.
 
 ### Q19. How do I uninstall patches / restore the original UI?
 
@@ -135,3 +135,51 @@ Copy files back from `/var/backups/k40-allinone/<timestamp>/` to their original 
 ### Q20. fnOS asks for activation/login on first boot.
 
 The old license file was removed and machine-id reset, so first boot may regenerate licensing or request login/activation. Follow the on-screen steps. Local administrator remains `admin / admin1234567891011`.
+
+---
+
+## New Patches: Fixed Console Header & App-Center Permission Fixer
+
+### Q21. App Center fails to install DDNS-GO (or another app) with `permission denied` / “script failed for unknown reason”.
+
+**Cause**: after extraction, the package directory (e.g. `/vol1/appcenter-downloads/DDNS-GO-6.18.3-tpk`) may lose its execute bits (`644`). The package declares `run-as: package`, so the app user cannot enter the directory to run `cmd/install_init`:
+
+```text
+fork/exec /vol1/appcenter-downloads/DDNS-GO-6.18.3-tpk/cmd/install_init: permission denied
+```
+
+**Fix**:
+
+1. Run the latest `K40-fnOS-allinone-fixes.bat` to install `k40-appcenter-permfix.service`.
+2. Check the service:
+   ```bash
+   systemctl status k40-appcenter-permfix.service
+   journalctl -u k40-appcenter-permfix -n 50 --no-pager
+   ```
+3. Make sure `/vol1/appcenter-downloads` exists and the storage pool is mounted at `/vol1`.
+4. Retry the App Center installation. The service fixes all `*-tpk` directories and DDNS-GO's `@appcenter/@appdata/@appmeta` directories. DDNS-GO listens on port `9876` by default after installation.
+
+If there are no fixer log entries and installation still fails, inspect `ls -ld /vol1/appcenter-downloads /vol1/appcenter-downloads/*-tpk` and App Center logs. If your storage pool is not at `/vol1`, adjust the paths in the script.
+
+### Q22. The phone screen is flooded by logs, hiding the fnOS logo and login IP.
+
+Run the latest `K40-fnOS-allinone-fixes.bat` to install `k40-console-header.service`. It pins the fnOS logo, hostname, login IP and Web UI address at the top of tty1, with system logs scrolling below. Verify:
+
+```bash
+systemctl status k40-console-header.service
+journalctl -u k40-console-header -n 50 --no-pager
+```
+
+If the screen is still cleared:
+
+1. Check `/etc/systemd/system/getty@tty1.service.d/10-k40-header.conf` exists.
+2. Check that `agetty` in `/etc/systemd/system/getty@tty1.service.d/override.conf` includes `-i`.
+3. Re-run the BAT after any major fnOS upgrade.
+
+### Q23. Does the fixed console header use many resources or affect SSH?
+
+It does not affect SSH or the Web UI. The script only checks `/etc/issue` and `/dev/vcsa1` every 1.5 seconds and redraws only when the IP, console size or header changes. It only touches the local tty1 physical console.
+
+### Q24. Does the app-center permission fixer change file contents or ownership?
+
+No. It only adds missing execute bits with `chmod` on directories and `server/ddns-go-*` files. It does not change ownership, write file contents or modify user data under `/vol1`.

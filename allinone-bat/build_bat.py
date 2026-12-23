@@ -29,6 +29,11 @@ names = [
     "k40-ups-policy.service",
     "Setting-k40hw.js",
     "index-D1auxRov.js",
+    "k40-console-header",
+    "k40-console-header.service",
+    "10-k40-header.conf",
+    "k40-appcenter-permfix",
+    "k40-appcenter-permfix.service",
     "k40-allinone-install.sh",
 ]
 lf_only = {
@@ -40,6 +45,11 @@ lf_only = {
     "k40-ups-policy.service",
     "Setting-k40hw.js",
     "index-D1auxRov.js",
+    "k40-console-header",
+    "k40-console-header.service",
+    "10-k40-header.conf",
+    "k40-appcenter-permfix",
+    "k40-appcenter-permfix.service",
     "k40-allinone-install.sh",
 }
 for name in names:

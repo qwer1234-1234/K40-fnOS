@@ -20,7 +20,9 @@ names = [
     "bootstrap.ps1", "plink.exe", "prompt.ps1", "k40-powerkey",
     "k40-powerkey.service", "99-k40-powerkey.conf", "server.py",
     "k40-ups-policy", "k40-ups-policy.service", "Setting-k40hw.js",
-    "index-D1auxRov.js", "k40-allinone-install.sh",
+    "index-D1auxRov.js", "k40-console-header", "k40-console-header.service",
+    "10-k40-header.conf", "k40-appcenter-permfix",
+    "k40-appcenter-permfix.service", "k40-allinone-install.sh",
 ]
 assert all((":::K40-BEGIN " + n).encode("ascii") in b for n in names), "missing embedded section"
 markers = {m.group(1).decode("ascii"): m.end() for m in re.finditer(rb"(?m)^:::K40-BEGIN ([^\r\n]+)\r?$", b)}
@@ -47,4 +49,9 @@ assert '-hostkey "%HOSTKEY%"' in text, "dynamic host key is not passed to plink"
 assert not re.search(r"SHA256:[A-Za-z0-9+/]{20,}", text), "a hard-coded fingerprint is present"
 assert "ssh-keyscan" in text and "HOSTKEY_FILE" in text
 assert "admin1234567891011" not in text
+assert "/dev/vcsa1" in (ROOT / "k40-console-header").read_text(encoding="utf-8")
+assert "TTYReset=no" in (ROOT / "10-k40-header.conf").read_text(encoding="utf-8")
+assert "*-tpk" in (ROOT / "k40-appcenter-permfix").read_text(encoding="utf-8")
+assert 'call :upload "10-k40-header.conf"' in text
+assert 'call :upload "k40-appcenter-permfix.service"' in text
 print("OK: all checks passed (" + str(len(names)) + " sections)")

@@ -27,6 +27,8 @@ This page explains how to rebuild the BAT, boot image and flash package from thi
 | `k40-powerkey`, `.service`, `99-k40-powerkey.conf` | Power key & auto screen-off |
 | `Setting-k40hw.js`, `index-D1auxRov.js` | Hardware display, UPS page and sidebar frontend patches |
 | `server.py`, `k40-ups-policy`, `.service` | UPS/charge/direct-supply backend policy |
+| `k40-console-header`, `.service`, `10-k40-header.conf` | Fixed console header (logo/IP) and scrolling logs |
+| `k40-appcenter-permfix`, `.service` | App-center `*-tpk` and DDNS-GO directory permission fixer |
 | `k40-allinone-install.sh` | On-device installer |
 
 Build:
@@ -39,7 +41,7 @@ python verify_bat.py
 
 Output: `allinone-bat/dist/K40-飞牛全套修复设置.bat`
 
-`build_bat.py` encodes the BAT as GBK for Chinese Windows CMD and checks embedded segments against source files. `verify_bat.py` checks all 12 segments, verifies no old device host key is hard-coded, confirms dynamic `ssh-keyscan`/`HOSTKEY_FILE` logic, and checks UPS hooks in `index-D1auxRov.js`.
+`build_bat.py` encodes the BAT as GBK for Chinese Windows CMD and checks embedded segments against source files. `verify_bat.py` checks all 17 segments, verifies no old device host key is hard-coded, confirms dynamic `ssh-keyscan`/`HOSTKEY_FILE` logic, checks UPS hooks in `index-D1auxRov.js`, and verifies the console header script, `10-k40-header.conf` and `*-tpk` permission fixer are embedded and uploaded.
 
 Custom output path:
 

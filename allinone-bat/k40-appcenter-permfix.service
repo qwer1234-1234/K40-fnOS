@@ -1,0 +1,14 @@
+[Unit]
+Description=K40 appcenter DDNS-GO package permission fixer
+After=local-fs.target trim_app_center.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/bin/k40-appcenter-permfix
+Restart=always
+RestartSec=2
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

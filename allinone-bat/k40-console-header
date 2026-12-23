@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""Keep fnOS logo + IP header pinned on tty1 while kernel/system logs scroll below."""
+import os, re, signal, sys, time
+
+TTY = "/dev/tty1"
+VCSA = "/dev/vcsa1"
+ISSUE = "/etc/issue"
+PRINTK = "/proc/sys/kernel/printk"
+CLEAR_FLAG = "/run/k40-console-header.cleared"
+_stop = False
+
+def handle_stop(signum, frame):
+    global _stop
+    _stop = True
+
+signal.signal(signal.SIGTERM, handle_stop)
+signal.signal(signal.SIGINT, handle_stop)
+
+def console_size():
+    try:
+        with open(VCSA, "rb") as f:
+            h = f.read(4)
+        return int(h[0]), int(h[1])
+    except Exception:
+        return 150, 135
+
+def cursor_pos():
+    try:
+        with open(VCSA, "rb") as f:
+            h = f.read(4)
+        return int(h[3]), int(h[2])
+    except Exception:
+        return 1, 0
+
+def get_loglevel():
+    try:
+        return open(PRINTK).read().split()[0]
+    except Exception:
+        return None
+
+def set_loglevel(level):
+    try:
+        parts = open(PRINTK).read().split()
+        if len(parts) >= 4:
+            with open(PRINTK, "w") as f:
+                f.write(f"{level} {' '.join(parts[1:4])}\n")
+    except Exception:
+        pass
+
+def read_issue():
+    try:
+        return open(ISSUE, encoding="utf-8", errors="replace").read().splitlines()
+    except Exception:
+        return []
+
+def build_entries(lines, cols):
+    logo = []
+    osver = host = ""
+    ips = []
+    port = "5666"
+    idx = len(lines)
+    for i, raw in enumerate(lines):
+        if raw.strip().startswith("OS version:"):
+            idx = i
+            break
+    for raw in lines[:idx]:
+        t = raw.rstrip()
+        if t.strip():
+            logo.append(t)
+    for raw in lines[idx:]:
+        t = raw.strip()
+        if not t:
+            continue
+        if t.startswith("OS version:"):
+            osver = t
+        elif t.startswith("Hostname:"):
+            host = t
+        elif t.startswith("IPv4 for "):
+            ips.append(t)
+        else:
+            m = re.search(r"http://[^\s:]+:(\d+)", t)
+            if m:
+                port = m.group(1)
+    primary_ip = None
+    for line in ips:
+        ip = line.split(":", 1)[1].strip() if ":" in line else ""
+        if ip and "usb0" not in line and not ip.startswith("172.16.42."):
+            primary_ip = ip
+            break
+    if primary_ip is None and ips:
+        primary_ip = ips[0].split(":", 1)[1].strip()
+    entries = []
+    for l in logo[:7]:
+        entries.append(("logo", l))
+    entries.append(("blank", ""))
+    if osver:
+        entries.append(("info", osver))
+    if host:
+        entries.append(("info", host))
+    for l in ips:
+        entries.append(("ip", l))
+    if primary_ip:
+        entries.append(("web", f"Web UI:             http://{primary_ip}:{port}"))
+    entries.append(("blank", ""))
+    width = min(max(cols - 2, 40), 100)
+    entries.append(("sep", " K40 SYSTEM LOG ".center(width, "=")))
+    return entries
+
+COLORS = {"logo": "1;36", "info": "1;37", "ip": "1;32", "web": "1;33", "sep": "1;34"}
+
+def draw(entries, rows, cols, full_clear):
+    h = min(len(entries), max(1, rows - 10))
+    cur_row, cur_col = cursor_pos()
+    orig_level = get_loglevel()
+    try:
+        if orig_level is not None:
+            set_loglevel("1")
+        out = [b"\x1b7"]
+        if full_clear:
+            out.append(b"\x1b[H\x1b[2J")
+        for i, (kind, text) in enumerate(entries[:h], start=1):
+            s = text[: cols - 1]
+            color = COLORS.get(kind)
+            if color:
+                line = f"\x1b[{i};1H\x1b[{color}m{s}\x1b[0m\x1b[K".encode("utf-8")
+            else:
+                line = f"\x1b[{i};1H\x1b[K".encode()
+            out.append(line)
+        top = h + 1
+        out.append(f"\x1b[{top};{rows}r".encode())
+        if not full_clear and cur_row >= h:
+            out.append(b"\x1b8")
+        else:
+            out.append(f"\x1b[{top};1H".encode())
+        out.append(b"\x1b[?25h")
+        fd = os.open(TTY, os.O_WRONLY | os.O_NOCTTY)
+        try:
+            os.write(fd, b"".join(out))
+        finally:
+            os.close(fd)
+        return h
+    finally:
+        if orig_level is not None:
+            set_loglevel(orig_level)
+
+def header_ok(entries, rows, cols, h):
+    try:
+        with open(VCSA, "rb") as f:
+            d = f.read(4 + rows * cols * 2)
+        raw = d[4:]
+    except Exception:
+        return True
+    checks = []
+    for i, (kind, text) in enumerate(entries[:h]):
+        if kind == "logo":
+            continue
+        if all(ord(ch) < 128 for ch in text):
+            checks.append((i, text[: cols - 1].rstrip()))
+    for i, expected in checks:
+        start = (i * cols) * 2
+        chars = bytes(raw[start + 2 * j] for j in range(cols)).decode("ascii", "replace").rstrip()
+        if chars != expected.rstrip():
+            return False
+    return True
+
+def main():
+    last_sig = None
+    last_size = (0, 0)
+    last_draw = 0.0
+    first = True
+    while not _stop:
+        rows, cols = console_size()
+        lines = read_issue()
+        entries = build_entries(lines, cols)
+        sig = (rows, cols, "\n".join(f"{k}:{t}" for k, t in entries))
+        need = False
+        full_clear = False
+        if first:
+            need = True
+            full_clear = not os.path.exists(CLEAR_FLAG)
+        elif sig != last_sig or (rows, cols) != last_size:
+            need = True
+        else:
+            h = min(len(entries), max(1, rows - 10))
+            if not header_ok(entries, rows, cols, h):
+                need = True
+        if need and (time.monotonic() - last_draw >= 0.5 or first):
+            draw(entries, rows, cols, full_clear)
+            if full_clear:
+                try:
+                    open(CLEAR_FLAG, "w").write("1\n")
+                except Exception:
+                    pass
+            last_sig = sig
+            last_size = (rows, cols)
+            last_draw = time.monotonic()
+            first = False
+        time.sleep(1.5)
+
+if __name__ == "__main__":
+    main()

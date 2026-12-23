@@ -27,6 +27,8 @@
 | `k40-powerkey`、`.service`、`99-k40-powerkey.conf` | 电源键与自动熄屏 |
 | `Setting-k40hw.js`、`index-D1auxRov.js` | 硬件信息、UPS 页面与右侧状态栏前端补丁 |
 | `server.py`、`k40-ups-policy`、`.service` | UPS/充电/直供后端策略 |
+| `k40-console-header`、`.service`、`10-k40-header.conf` | 控制台顶部固定 logo/IP 与滚动日志 |
+| `k40-appcenter-permfix`、`.service` | 应用中心 `*-tpk` 与 DDNS-GO 目录权限自动修复 |
 | `k40-allinone-install.sh` | 目标机安装脚本 |
 
 构建：
@@ -40,10 +42,11 @@ python verify_bat.py
 输出：`allinone-bat/dist/K40-飞牛全套修复设置.bat`
 
 `build_bat.py` 使用 GBK 编码生成 BAT（适配中文 Windows CMD），并校验每个内嵌段与源文件一致；`verify_bat.py` 还会检查：
-- 12 个内嵌段齐全；
+- 17 个内嵌段齐全；
 - 未硬编码旧设备 SSH 主机密钥；
 - 包含 `ssh-keyscan` / `HOSTKEY_FILE` 动态指纹逻辑；
-- `index-D1auxRov.js` 包含 UPS/电量接口。
+- `index-D1auxRov.js` 包含 UPS/电量接口；
+- 控制台固定标题脚本、`10-k40-header.conf` 与 `*-tpk` 权限修复脚本均已嵌入并在上传列表中。
 
 也可以用 Python 参数指定输出路径：
 

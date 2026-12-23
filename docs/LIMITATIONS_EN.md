@@ -67,7 +67,7 @@ Read this before flashing. This is an unofficial community port, not a product s
 
 ### fnOS upgrades
 
-- Clicking system upgrade in fnOS may overwrite `/usr/trim/www/assets`, nginx config and services, breaking CPU/GPU display, sidebar, UPS and process-list patches.
+- Clicking system upgrade in fnOS may overwrite `/usr/trim/www/assets`, nginx config, services and getty configuration, breaking CPU/GPU display, sidebar, UPS, process-list, fixed console header and app-center permission patches.
 - Back up config before upgrading and **re-run the BAT afterwards**; if frontend hashes/structure changed, patched files may need an update.
 - Upgrades may also overwrite underlying services such as `k40-assemble-md.service`; rerunning the BAT may not restore all boot services. Consider reflashing rootfs if the storage pool hangs at boot.
 
@@ -92,6 +92,20 @@ Read this before flashing. This is an unofficial community port, not a product s
 - USB OTG works (keyboards, mice, flash drives); use a powered hub for high-power devices.
 - Using OTG and charging at the same time may be limited by USB role/power and alter direct-supply behavior.
 - Camera, IR, NFC, fingerprint and miscellaneous sensors are not verified as NAS features and are not guaranteed.
+
+### Fixed console header
+
+- Relies on tty1 and `/dev/vcsa1`; affects only the phone's physical console and is not guaranteed on non-tty1 consoles, serial or graphical environments.
+- Requires `agetty` in `getty@tty1.service.d/override.conf` to include `-i`, otherwise the login prompt may clear the screen again. The installer adds it automatically, but fnOS upgrades may reset the file; rerun the BAT.
+- The header is parsed from the current `/etc/issue`, keeping up to 7 logo lines and about 14 header lines. If a system version changes the `/etc/issue` format, some fields may disappear and the script may need an update.
+- If fnOS changes getty unit structure or console device names, the patch may stop working until adapted and reinstalled.
+
+### App-center package permission fixer
+
+- By default it only monitors `/vol1/appcenter-downloads/*-tpk` and the DDNS-GO directories under `/vol1/@appcenter/@appdata/@appmeta`; adjust paths if the pool is not mounted at `/vol1` or apps live elsewhere.
+- It only fixes `permission denied` caused by missing `x` bits on directories/executables. It cannot solve read-only mounts, full disks, corrupted files, wrong ownership or SELinux errors.
+- Runs in the background with inotify events plus a 1-second fallback scan. CPU usage is usually low, but very large target trees may add overhead.
+- It does not replace the app's own installer; incompatible packages or missing dependencies will still fail according to App Center logs.
 
 ---
 

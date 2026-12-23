@@ -165,7 +165,75 @@ With UPS policy enabled and shutdown policy `LOWBATT`:
 
 ---
 
-## 7. Installed Files & Backups
+## 7. Fixed Console Header (logo / login IP) with Scrolling Logs
+
+### Problem
+
+When the K40 runs as a NAS, kernel and systemd logs continuously scroll on the physical console (tty1), pushing the fnOS logo, login IP and Web UI address off-screen.
+
+### Implementation
+
+- `/usr/local/bin/k40-console-header`: Python daemon that parses `/etc/issue` for the logo, OS version, hostname, IPv4 addresses and Web UI port, then pins a header at the top of tty1.
+- `/etc/systemd/system/k40-console-header.service`: systemd service, enabled at boot, `Before=getty@tty1.service`.
+- `/etc/systemd/system/getty@tty1.service.d/10-k40-header.conf`: adds `Wants/After=k40-console-header.service` and sets `TTYReset=no`, `TTYVHangup=no`, `TTYVTDisallocate=no`.
+- The installer adds `-i` to the `agetty` command in the existing `getty@tty1.service.d/override.conf` (skipped if already present) so getty does not clear the screen on start. The original file is backed up under `/var/backups/k40-allinone/<timestamp>/`.
+
+### Rendering and refresh behavior
+
+- The fixed header is about 14 lines: fnOS logo, OS version, hostname, all IPv4 lines, `Web UI: http://<primary-ip>:<port>`, and a `K40 SYSTEM LOG` separator.
+- DECSTBM sets the scroll region from line `h+1` to the bottom, so system logs only scroll below the header.
+- `/dev/vcsa1` is checked to detect if the header is still intact; every 1.5 s the script checks `/etc/issue` and console size, redrawing after IP changes.
+- `printk` console loglevel is temporarily lowered while redrawing so kernel logs do not interrupt drawing, then restored.
+- Colors: cyan logo, white system info, green IP, yellow Web UI, blue separator.
+
+### Verification and notes
+
+- Status: `systemctl status k40-console-header.service`; logs: `journalctl -u k40-console-header -n 50`.
+- Requires tty1 and `/dev/vcsa1`; affects only the physical console, not SSH or the Web UI.
+- If a fnOS upgrade overwrites getty configuration, rerun the BAT. If the login prompt still clears the screen, check for `agetty -i` in `override.conf` and that `10-k40-header.conf` exists.
+
+---
+
+## 8. App-Center Package Directory Permission Fixer (DDNS-GO etc.)
+
+### Symptom and cause
+
+Installing DDNS-GO 6.18.3 from App Center repeatedly failed with:
+
+```text
+fork/exec /vol1/appcenter-downloads/DDNS-GO-6.18.3-tpk/cmd/install_init: permission denied
+```
+
+Error code 10237; the UI may only show “script failed for unknown reason”. The package's `config/privilege` declares `"run-as": "package"`, so `install_init` runs as the `DDNS-GO` user. After extraction, the outer package directory can end up with mode `644` (no `x` bit), and `/vol1/appcenter-downloads` may be `750 root:root` or otherwise lack other-execute permission, preventing the app user from entering the directory. Not every app triggers this; it depends on package directory permissions and `run-as: package`.
+
+### Fix
+
+- `/usr/local/bin/k40-appcenter-permfix`: Python daemon using ctypes libc inotify to watch `/vol1/appcenter-downloads`.
+- Targets:
+  - `/vol1/appcenter-downloads/*-tpk` (all package directories, not only DDNS-GO);
+  - `/vol1/@appcenter/DDNS-GO`, `/vol1/@appdata/DDNS-GO`, `/vol1/@appmeta/DDNS-GO`.
+- Adds missing execute bits to directories (`mode | 0o111`, e.g. `644 → 755`), makes `server/ddns-go-*` executable, and ensures `/vol1/appcenter-downloads` has other-execute permission (`711/751`).
+- Event-driven via inotify with a 1-second fallback scan; new/extracted directories are fixed quickly and idle CPU usage is low.
+- `/etc/systemd/system/k40-appcenter-permfix.service`: enabled at boot and restarted automatically on failure.
+
+### Verification
+
+```bash
+systemctl status k40-appcenter-permfix.service
+journalctl -u k40-appcenter-permfix -n 50 --no-pager
+```
+
+Manually setting a test directory to `644` should be restored to `755` within about a second. After the fix, installing DDNS-GO from App Center succeeds; it listens on port `9876` by default.
+
+### Notes
+
+- The fixer only adds missing permission bits; it does not change ownership or touch user data.
+- Default paths assume the storage pool is mounted at `/vol1`; adjust `BASE` and `TARGET_GLOBS` in the script if your pool is elsewhere.
+- It addresses failures caused by missing `x` bits. For SELinux, read-only mounts, full disks or other errors, check `journalctl` and App Center logs.
+
+---
+
+## 9. Installed Files & Backups
 
 | Path | Description |
 |---|---|
@@ -180,12 +248,18 @@ With UPS policy enabled and shutdown policy `LOWBATT`:
 | `/usr/local/bin/k40-ups-policy` | Charging/UPS/direct-supply policy daemon |
 | `/etc/systemd/system/k40-ups-policy.service` | Policy service |
 | `/var/lib/k40/ups-policy.json` | Current UPS configuration |
+| `/usr/local/bin/k40-console-header` | Fixed console header daemon |
+| `/etc/systemd/system/k40-console-header.service` | Console header service |
+| `/etc/systemd/system/getty@tty1.service.d/10-k40-header.conf` | getty tty1 drop-in |
+| `/etc/systemd/system/getty@tty1.service.d/override.conf` | Existing getty tty1 config (patched with `agetty -i`) |
+| `/usr/local/bin/k40-appcenter-permfix` | App-center permission fixer daemon |
+| `/etc/systemd/system/k40-appcenter-permfix.service` | App-center permission fixer service |
 
 Each run backs up overwritten files to `/var/backups/k40-allinone/<timestamp>/`. User data in `/vol1` is never modified. Restore individual files from the backup or reflash the package rootfs (losing in-system changes).
 
 ---
 
-## 8. Power Draw Reference
+## 10. Power Draw Reference
 
 Measured on the test K40 (fnOS idle, screen off, USB powered):
 

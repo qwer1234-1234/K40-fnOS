@@ -134,7 +134,7 @@ A 槽 Android 未被覆盖时会直接回到 Android。注意不要清除或覆�
 
 ### Q18. 旧版本脚本升级到新 BAT 有影响吗？
 
-没有负面叠加影响。新 BAT 会先备份将被覆盖的文件到 `/var/backups/k40-allinone/<时间戳>/`，再覆盖安装并重启相关服务；已打补丁的 `resmon_service` 会检测并跳过。若担心，可先保留旧备份目录。
+没有负面叠加影响。新 BAT 会先备份将被覆盖的文件到 `/var/backups/k40-allinone/<时间戳>/`，再覆盖安装并重启相关服务；已打补丁的 `resmon_service` 会检测并跳过；`k40-console-header`、`k40-appcenter-permfix` 等新服务会直接安装并设为开机自启。若担心，可先保留旧备份目录。
 
 ### Q19. 如何卸载补丁 / 恢复原始界面？
 
@@ -143,3 +143,51 @@ A 槽 Android 未被覆盖时会直接回到 Android。注意不要清除或覆�
 ### Q20. fnOS 首次启动提示激活/登录怎么办？
 
 因为镜像已移除原设备授权文件并重置 machine-id，首次启动可能需要重新生成授权或按页面提示登录/激活。按 fnOS 页面指引操作即可；本地管理员账号仍为 `admin / admin1234567891011`。
+
+---
+
+## 新增补丁：控制台固定标题与应用中心权限修复
+
+### Q21. 应用中心安装 DDNS-GO（或其他应用）提示 `permission denied` / “执行脚本出错且原因未知”怎么办？
+
+**原因**：应用中心解压后的安装包目录（如 `/vol1/appcenter-downloads/DDNS-GO-6.18.3-tpk`）可能缺少执行位（变成 `644`），而包声明了 `run-as: package`，以应用用户执行 `cmd/install_init` 时无法进入目录，报：
+
+```text
+fork/exec /vol1/appcenter-downloads/DDNS-GO-6.18.3-tpk/cmd/install_init: permission denied
+```
+
+**处理**：
+
+1. 运行最新 `K40-fnOS-allinone-fixes.bat`，安装 `k40-appcenter-permfix.service`；
+2. 检查服务是否运行：
+   ```bash
+   systemctl status k40-appcenter-permfix.service
+   journalctl -u k40-appcenter-permfix -n 50 --no-pager
+   ```
+3. 确认 `/vol1/appcenter-downloads` 存在且 store pool 挂载在 `/vol1`；
+4. 重新在应用中心安装即可。该服务会修复所有 `*-tpk` 目录以及 DDNS-GO 的 `@appcenter/@appdata/@appmeta` 目录，安装完成后 DDNS-GO 默认监听 `9876` 端口。
+
+如果日志里没有修复记录且仍报错，用 `ls -ld /vol1/appcenter-downloads /vol1/appcenter-downloads/*-tpk` 检查目录权限并查看应用中心日志；若存储池不在 `/vol1`，需要修改脚本中的路径。
+
+### Q22. 手机屏幕被日志刷屏，看不到 fnOS logo 和登录 IP 怎么办？
+
+运行最新 `K40-fnOS-allinone-fixes.bat`，安装 `k40-console-header.service`。它会在 tty1 顶部固定显示 fnOS logo、Hostname、登录 IP 和 Web UI 地址，系统日志只在下方的滚动区域输出。验证：
+
+```bash
+systemctl status k40-console-header.service
+journalctl -u k40-console-header -n 50 --no-pager
+```
+
+如果仍被清屏，检查：
+
+1. `/etc/systemd/system/getty@tty1.service.d/10-k40-header.conf` 是否存在；
+2. `/etc/systemd/system/getty@tty1.service.d/override.conf` 中 agetty 是否带 `-i`；
+3. fnOS 大版本升级后是否重新运行过 BAT。
+
+### Q23. 控制台固定标题会占用很多资源或影响 SSH 吗？
+
+不会影响 SSH 和 Web 管理。脚本仅循环读取 `/etc/issue`、检查 `/dev/vcsa1` 是否需要重绘，每 1.5 秒一次，开销很小；只有在 IP、终端尺寸变化或标题被破坏时才重绘。它只作用于本机 tty1 物理屏幕。
+
+### Q24. 应用中心权限修复服务会修改我的文件内容或所有者吗？
+
+不会。它只在目录或 `server/ddns-go-*` 文件缺少执行位时执行 `chmod` 补齐权限位；不改变所有者，不写文件内容，不修改 `/vol1` 用户数据。

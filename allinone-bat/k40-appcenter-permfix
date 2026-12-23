@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Keep DDNS-GO appcenter package/app directories traversable for the app user."""
+import ctypes, glob, os, select, stat, sys, time
+
+BASE = "/vol1/appcenter-downloads"
+TARGET_GLOBS = [
+    BASE + "/*-tpk",
+    "/vol1/@appcenter/DDNS-GO",
+    "/vol1/@appdata/DDNS-GO",
+    "/vol1/@appmeta/DDNS-GO",
+]
+IN_ATTRIB = 0x4
+IN_CREATE = 0x100
+IN_DELETE = 0x200
+IN_MOVED_TO = 0x80
+IN_CLOSE_WRITE = 0x8
+IN_DELETE_SELF = 0x400
+IN_MOVE_SELF = 0x800
+WATCH_MASK = IN_CREATE | IN_DELETE | IN_MOVED_TO | IN_ATTRIB | IN_CLOSE_WRITE | IN_DELETE_SELF | IN_MOVE_SELF
+
+try:
+    libc = ctypes.CDLL("libc.so.6", use_errno=True)
+    libc.inotify_init1.argtypes = [ctypes.c_int]
+    libc.inotify_init1.restype = ctypes.c_int
+    libc.inotify_add_watch.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_uint32]
+    libc.inotify_add_watch.restype = ctypes.c_int
+    ifd = libc.inotify_init1(os.O_NONBLOCK | os.O_CLOEXEC)
+except Exception:
+    libc = None
+    ifd = -1
+
+watched = {}
+
+def log(msg):
+    try:
+        print(time.strftime("%Y-%m-%d %H:%M:%S"), msg, flush=True)
+    except Exception:
+        pass
+
+def add_watch(path):
+    if ifd < 0 or libc is None or path in watched:
+        return
+    wd = libc.inotify_add_watch(ifd, os.fsencode(path), WATCH_MASK)
+    if wd >= 0:
+        watched[path] = wd
+
+def fix_base():
+    try:
+        st = os.stat(BASE)
+    except OSError:
+        return
+    m = stat.S_IMODE(st.st_mode)
+    if not (m & 0o001):
+        try:
+            os.chmod(BASE, m | 0o011)
+            log(f"chmod {BASE} {m|0o011:o}")
+        except OSError:
+            pass
+
+def fix_tree(path):
+    dirs = []
+    stack = [path]
+    while stack:
+        p = stack.pop()
+        try:
+            st = os.lstat(p)
+        except OSError:
+            continue
+        if not stat.S_ISDIR(st.st_mode):
+            continue
+        dirs.append(p)
+        m = stat.S_IMODE(st.st_mode)
+        if (m & 0o111) != 0o111:
+            try:
+                os.chmod(p, m | 0o111)
+                log(f"chmod {p} {m|0o111:o}")
+            except OSError:
+                pass
+        try:
+            with os.scandir(p) as it:
+                for e in it:
+                    try:
+                        if e.is_dir(follow_symlinks=False):
+                            stack.append(e.path)
+                        elif p.endswith("/server") and e.name.startswith("ddns-go-"):
+                            fm = stat.S_IMODE(e.stat(follow_symlinks=False).st_mode)
+                            if (fm & 0o111) != 0o111:
+                                os.chmod(e.path, fm | 0o111)
+                                log(f"chmod +x {e.path}")
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+    return dirs
+
+def maintenance():
+    fix_base()
+    for p in list(watched):
+        if not os.path.isdir(p):
+            watched.pop(p, None)
+    targets = []
+    for pat in TARGET_GLOBS:
+        targets.extend(glob.glob(pat))
+    add_watch(BASE)
+    for t in targets:
+        for d in fix_tree(t):
+            add_watch(d)
+
+def drain():
+    if ifd < 0:
+        return
+    while True:
+        try:
+            b = os.read(ifd, 65536)
+        except BlockingIOError:
+            break
+        except OSError:
+            break
+        if not b:
+            break
+
+def main():
+    log("started")
+    last_full = 0.0
+    dirty = True
+    while True:
+        try:
+            now = time.monotonic()
+            if dirty or now - last_full >= 1.0:
+                maintenance()
+                last_full = now
+                dirty = False
+            if ifd >= 0:
+                ready, _, _ = select.select([ifd], [], [], 0.05)
+                if ready:
+                    drain()
+                    dirty = True
+            else:
+                time.sleep(0.1)
+                dirty = True
+        except Exception as e:
+            log(f"error: {e}")
+            time.sleep(0.2)
+            dirty = True
+
+if __name__ == "__main__":
+    main()
