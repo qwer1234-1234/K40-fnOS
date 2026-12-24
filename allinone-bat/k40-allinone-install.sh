@@ -44,11 +44,15 @@ for f in \
     /etc/systemd/system/getty@tty1.service.d/10-k40-header.conf \
     /etc/systemd/system/getty@tty1.service.d/override.conf \
     /usr/local/bin/k40-appcenter-permfix \
-    /etc/systemd/system/k40-appcenter-permfix.service; do
+    /etc/systemd/system/k40-appcenter-permfix.service \
+    /etc/device_id \
+    /usr/trim/etc/machine_id \
+    /etc/systemd/system/trim_nginx.service.d/20-k40-shared-tmp.conf \
+    /etc/systemd/system/k40-modem-mode.service.d/10-k40-fast-recover.conf; do
     backup_file "$f"
 done
 
-echo "[1/6] 安装电源键与自动熄屏功能..."
+echo "[1/8] 安装电源键与自动熄屏功能..."
 if [ ! -f /etc/systemd/logind.conf.bak-20261222 ]; then
     cp -a /etc/systemd/logind.conf /etc/systemd/logind.conf.bak-20261222
 fi
@@ -73,7 +77,7 @@ fi
 /usr/local/bin/k40-powerkey status
 echo "[OK] 电源键服务: $(systemctl is-active k40-powerkey.service) / $(systemctl is-enabled k40-powerkey.service)"
 
-echo "[2/6] 安装 CPU/GPU/内存显示、UPS 与右侧电量状态栏补丁..."
+echo "[2/8] 安装 CPU/GPU/内存显示、UPS 与右侧电量状态栏补丁..."
 if [ ! -s "$SRC/Setting-k40hw.js" ]; then
     echo '[ERROR] missing bundled Setting-k40hw.js'
     exit 1
@@ -177,7 +181,7 @@ if [ -s /run/nginx.pid ] && kill -0 "$(cat /run/nginx.pid)" 2>/dev/null; then
 fi
 echo '[OK] 前端与 nginx 配置已生效。'
 
-echo "[3/6] 修复资源管理进程/服务列表..."
+echo "[3/8] 修复资源管理进程/服务列表..."
 python3 - <<'PY'
 import os
 import subprocess
@@ -217,7 +221,7 @@ if ! systemctl is-active --quiet resmon_service; then
 fi
 echo '[OK] resmon_service 运行正常。'
 
-echo "[4/6] 安装 UPS 充电上下限与低电量关机策略..."
+echo "[4/8] 安装 UPS 充电上下限与低电量关机策略..."
 install -m 755 "$SRC/server.py" /usr/local/share/k40-mobile/server.py
 install -m 755 "$SRC/k40-ups-policy" /usr/local/bin/k40-ups-policy
 install -m 644 "$SRC/k40-ups-policy.service" /etc/systemd/system/k40-ups-policy.service
@@ -242,7 +246,7 @@ fi
 echo "[OK] UPS 策略服务: $(systemctl is-active k40-ups-policy.service) / $(systemctl is-enabled k40-ups-policy.service)"
 echo '[OK] UPS 充电上限与低电量自动关机已启用。'
 
-echo "[5/6] 安装控制台顶部固定 logo/IP 与日志滚动显示..."
+echo "[5/8] 安装控制台顶部固定 logo/IP 与日志滚动显示..."
 install -m 755 "$SRC/k40-console-header" /usr/local/bin/k40-console-header
 install -m 644 "$SRC/k40-console-header.service" /etc/systemd/system/k40-console-header.service
 install -d /etc/systemd/system/getty@tty1.service.d
@@ -283,7 +287,7 @@ fi
 echo "[OK] 控制台固定标题服务: $(systemctl is-active k40-console-header.service) / $(systemctl is-enabled k40-console-header.service)"
 echo '[OK] 顶部 logo/IP 固定显示，系统日志仅在下方滚动。'
 
-echo "[6/6] 安装应用中心安装包目录权限自动修复（DDNS-GO 等）..."
+echo "[6/8] 安装应用中心安装包目录权限自动修复（DDNS-GO 等）..."
 install -m 755 "$SRC/k40-appcenter-permfix" /usr/local/bin/k40-appcenter-permfix
 install -m 644 "$SRC/k40-appcenter-permfix.service" /etc/systemd/system/k40-appcenter-permfix.service
 systemctl daemon-reload
@@ -296,7 +300,60 @@ if ! systemctl is-active --quiet k40-appcenter-permfix.service; then
     exit 1
 fi
 echo "[OK] 应用中心权限修复服务: $(systemctl is-active k40-appcenter-permfix.service) / $(systemctl is-enabled k40-appcenter-permfix.service)"
-echo '[OK] 已自动修复 *-tpk 安装包及 DDNS-GO 目录权限，避免 permission denied。'
+echo '[OK] 已自动修复 *-tpk 安装包、DDNS-GO 与 /vol1/@appshare 目录权限，避免 permission denied。'
+
+echo "[7/8] 修复 FN Connect 网关安全检查与设备唯一 ID..."
+NGX_DROPIN=/etc/systemd/system/trim_nginx.service.d/20-k40-shared-tmp.conf
+NGX_NEED_RESTART=0
+if [ ! -f "$NGX_DROPIN" ] || ! cmp -s "$SRC/20-k40-shared-tmp.conf" "$NGX_DROPIN"; then
+    install -d /etc/systemd/system/trim_nginx.service.d
+    install -m 644 "$SRC/20-k40-shared-tmp.conf" "$NGX_DROPIN"
+    NGX_NEED_RESTART=1
+fi
+systemctl daemon-reload
+if ! systemctl show -p LoadState --value trim_nginx 2>/dev/null | grep -qx loaded; then
+    echo '[ERROR] trim_nginx.service not found; cannot apply FN Connect nginx fix.'
+    exit 1
+fi
+if [ "$NGX_NEED_RESTART" = "1" ] || ! systemctl is-active --quiet trim_nginx; then
+    systemctl restart trim_nginx
+    sleep 2
+fi
+if ! systemctl is-active --quiet trim_nginx; then
+    echo '[ERROR] trim_nginx.service failed to start after PrivateTmp=false.'
+    systemctl status trim_nginx --no-pager -l || true
+    exit 1
+fi
+NGX_PID=$(systemctl show -p MainPID --value trim_nginx)
+echo "[OK] trim_nginx: $(systemctl is-active trim_nginx), PrivateTmp=$(systemctl show -p PrivateTmp --value trim_nginx), MainPID=$NGX_PID"
+if [ -n "$NGX_PID" ] && [ -r "/proc/$NGX_PID/exe" ]; then
+    echo "     nginx exe: $(readlink -f "/proc/$NGX_PID/exe")"
+fi
+if ! python3 "$SRC/k40-fn-identity-fix.py"; then
+    echo '[ERROR] failed to normalize fnOS device identity.'
+    exit 1
+fi
+echo '[OK] FN Connect 网关与设备身份修复完成（重复运行不会轮换已有唯一 ID）。'
+
+echo "[8/8] 缩短基带掉网自愈阈值（30 秒）..."
+MODEM_DROPIN=/etc/systemd/system/k40-modem-mode.service.d/10-k40-fast-recover.conf
+MODEM_NEED_RESTART=0
+if [ ! -f "$MODEM_DROPIN" ] || ! cmp -s "$SRC/10-k40-fast-recover.conf" "$MODEM_DROPIN"; then
+    install -d /etc/systemd/system/k40-modem-mode.service.d
+    install -m 644 "$SRC/10-k40-fast-recover.conf" "$MODEM_DROPIN"
+    MODEM_NEED_RESTART=1
+fi
+systemctl daemon-reload
+if systemctl show -p LoadState --value k40-modem-mode 2>/dev/null | grep -qx loaded; then
+    if [ "$MODEM_NEED_RESTART" = "1" ] || ! systemctl is-active --quiet k40-modem-mode; then
+        systemctl restart k40-modem-mode || true
+        sleep 1
+    fi
+    MODEM_ENV=$(systemctl show -p Environment --value k40-modem-mode 2>/dev/null | tr ' ' '\n' | grep '^K40_MODE_BAD=' | head -n 1 || true)
+    echo "[OK] k40-modem-mode: $(systemctl is-active k40-modem-mode 2>/dev/null || true), ${MODEM_ENV:-K40_MODE_BAD 未在 unit 环境中显示}"
+else
+    echo '[SKIP] 当前系统未安装 k40-modem-mode.service，已保留 drop-in 供后续使用。'
+fi
 
 echo
 echo '============================================================'
@@ -306,8 +363,10 @@ echo '  2. 设备信息：CPU/GPU 型号、架构与核心数、内存规格与�
 echo '  3. 资源管理：进程与服务列表正常显示'
 echo '  4. UPS：充电上下限；可选 USB 直供（达到充电上限后保持电池几乎不充不放）；低电量百分比触发通知，2 分钟后自动关机'
 echo '  5. 控制台固定显示：顶部始终保留 fnOS logo/登录 IP/Web UI，系统日志只在下方滚动'
-echo '  6. 应用中心权限修复：自动修复 *-tpk 安装包及 DDNS-GO 目录权限，避免安装报错'
-echo '  7. 电源键、UPS、控制台标题、权限修复等全部服务已设置为开机自启'
+echo '  6. 应用中心权限修复：自动修复 *-tpk、DDNS-GO 与 /vol1/@appshare 目录权限，避免安装报错'
+echo '  7. FN Connect 修复：nginx PrivateTmp=false 修复 Ngx 100000101；唯一 device_id 与 machine_id 同步修复，避免云端重复设备导致解绑/401'
+echo '  8. 基带自愈：5G 注册卡死时 30 秒内强制回落 LTE 并恢复联网，减少 FN 远程断线时间'
+echo '  9. 电源键、UPS、控制台标题、权限修复、FN 修复、基带自愈等全部服务已设置为开机自启'
 echo '  注意：fnOS 大版本升级若覆盖系统文件，重新运行本 BAT 即可'
 echo '  注意：受 K40 内核限制，进程硬盘读写列显示 0/- 属正常现象'
 echo "  备份目录：$BACKUP_DIR"

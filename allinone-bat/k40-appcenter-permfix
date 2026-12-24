@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Keep DDNS-GO appcenter package/app directories traversable for the app user."""
-import ctypes, glob, os, select, stat, sys, time
+"""Keep appcenter package/app directories and /vol1/@appshare usable by app users."""
+import ctypes, glob, os, pwd, grp, select, stat, sys, time
 
 BASE = "/vol1/appcenter-downloads"
+APPSHARE = "/vol1/@appshare"
+BROWSER_SHARE = "/vol1/@appshare/fnosBrowser"
 TARGET_GLOBS = [
     BASE + "/*-tpk",
     "/vol1/@appcenter/DDNS-GO",
@@ -57,6 +59,37 @@ def fix_base():
         except OSError:
             pass
 
+def fix_appshare():
+    try:
+        st = os.stat(APPSHARE)
+    except OSError:
+        return
+    if stat.S_IMODE(st.st_mode) != 0o711:
+        try:
+            os.chmod(APPSHARE, 0o711)
+            log(f"chmod {APPSHARE} 711")
+        except OSError:
+            pass
+    try:
+        st2 = os.stat(BROWSER_SHARE)
+    except OSError:
+        return
+    try:
+        uid = pwd.getpwnam("fygo-browser").pw_uid
+        gid = grp.getgrnam("fygo-browser").gr_gid
+        if st2.st_uid != uid or st2.st_gid != gid:
+            os.chown(BROWSER_SHARE, uid, gid)
+            log(f"chown {BROWSER_SHARE} fygo-browser")
+    except (KeyError, OSError):
+        pass
+    try:
+        st3 = os.stat(BROWSER_SHARE)
+        if stat.S_IMODE(st3.st_mode) != 0o775:
+            os.chmod(BROWSER_SHARE, 0o775)
+            log(f"chmod {BROWSER_SHARE} 775")
+    except OSError:
+        pass
+
 def fix_tree(path):
     dirs = []
     stack = [path]
@@ -95,9 +128,13 @@ def fix_tree(path):
 
 def maintenance():
     fix_base()
+    fix_appshare()
     for p in list(watched):
         if not os.path.isdir(p):
             watched.pop(p, None)
+    add_watch("/vol1")
+    add_watch(APPSHARE)
+    add_watch(BROWSER_SHARE)
     targets = []
     for pat in TARGET_GLOBS:
         targets.extend(glob.glob(pat))

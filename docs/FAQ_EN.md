@@ -61,7 +61,7 @@ A system update may overwrite `/usr/trim/www/assets`, nginx configs and services
 
 1. Wait 20–90 seconds for MHI modem enumeration.
 2. Confirm the SIM is inserted, active and has balance.
-3. Wait another 1–3 minutes for the 5G→4G self-heal in `k40-modem-mode.service`.
+3. Wait about 30–60 seconds for `k40-modem-mode.service` to force LTE fallback after detecting a stuck 5G registration (the new BAT reduces the threshold to 30 s).
 4. Restart the service or phone:
    ```bash
    sudo systemctl restart k40-modem-mode.service
@@ -128,6 +128,8 @@ Yes, but it is not carried over. Connect your Wi-Fi in fnOS network settings aft
 
 No. The BAT backs up files it overwrites to `/var/backups/k40-allinone/<timestamp>/`, reapplies patches and restarts services. Already-patched `resmon_service` is detected and skipped; new services such as `k40-console-header` and `k40-appcenter-permfix` are installed and enabled at boot. Old backup directories are kept.
 
+The new FN Connect and cellular fixes are idempotent too: existing unique `device_id`/`machine_id` values are never rotated, and matching `PrivateTmp=false` / `K40_MODE_BAD=30` drop-ins do not restart nginx or the modem service. Only the first upgrade from an old image generates new IDs and restarts account/FN services once.
+
 ### Q19. How do I uninstall patches / restore the original UI?
 
 Copy files back from `/var/backups/k40-allinone/<timestamp>/` to their original paths and restart services/reboot, or reflash the package rootfs (erases other system-partition changes but leaves `fnos_vol` untouched).
@@ -157,7 +159,9 @@ fork/exec /vol1/appcenter-downloads/DDNS-GO-6.18.3-tpk/cmd/install_init: permiss
    journalctl -u k40-appcenter-permfix -n 50 --no-pager
    ```
 3. Make sure `/vol1/appcenter-downloads` exists and the storage pool is mounted at `/vol1`.
-4. Retry the App Center installation. The service fixes all `*-tpk` directories and DDNS-GO's `@appcenter/@appdata/@appmeta` directories. DDNS-GO listens on port `9876` by default after installation.
+4. Retry the App Center installation. The service fixes all `*-tpk` directories, DDNS-GO's `@appcenter/@appdata/@appmeta` directories, and `/vol1/@appshare` + `/vol1/@appshare/fnosBrowser`.
+
+If installing Chrome (`fygo-browser`) fails with “cannot create browser data or download directory, check storage and directory permissions”, `trimacl` has reset `/vol1/@appshare/fnosBrowser` permissions; the new `k40-appcenter-permfix` repairs it with its 1-second fallback scan, so manual `chmod` is unnecessary. DDNS-GO listens on port `9876` by default after installation; launch the browser app from App Center as usual.
 
 If there are no fixer log entries and installation still fails, inspect `ls -ld /vol1/appcenter-downloads /vol1/appcenter-downloads/*-tpk` and App Center logs. If your storage pool is not at `/vol1`, adjust the paths in the script.
 
@@ -183,3 +187,57 @@ It does not affect SSH or the Web UI. The script only checks `/etc/issue` and `/
 ### Q24. Does the app-center permission fixer change file contents or ownership?
 
 No. It only adds missing execute bits with `chmod` on directories and `server/ddns-go-*` files. It does not change ownership, write file contents or modify user data under `/vol1`.
+
+---
+
+## New Patches: FN Connect, Cellular Self-Heal & Re-Running Upgrades
+
+### Q25. Enabling FN Connect shows `FN Gateway Issue 100000101`, or the FN account and remote access are kicked after a while. What should I do?
+
+There can be two separate issues:
+
+1. **`100000101` gateway check failure**: `trim_nginx` runs with `PrivateTmp=true`, giving nginx a separate mount namespace; `network_service` fails to validate `/proc/<nginx>/exe`. The new BAT installs `/etc/systemd/system/trim_nginx.service.d/20-k40-shared-tmp.conf` (`PrivateTmp=false`) and restarts `trim_nginx`.
+2. **Account unbind / 401**: every image shares the legacy `/etc/device_id`, so the cloud may treat devices as duplicates and send `Got Account Unbind`. The new BAT generates a unique `device_id` and synchronizes `/usr/trim/etc/machine_id` (handling its immutable attribute).
+
+After running the new BAT on an old image/old script:
+
+1. Sign out of the FN page and sign in again;
+2. Enable FN Connect again;
+3. Verify:
+   ```bash
+   systemctl show -p PrivateTmp --value trim_nginx   # should be no
+   cat /etc/device_id
+   cat /usr/trim/etc/machine_id                       # first 32 chars must match
+   tail -n 30 /var/log/trim-connect/pxy.info.log      # run id must start with the new device_id
+   ```
+If `Got Account Unbind` and `401` no longer appear, the fix is working. If it still disconnects, check whether `pxy.info.log` reports `network is unreachable` (that is a network outage, not an account kick — see Q26).
+
+### Q26. On cellular data it loses Internet after 2–3 minutes and FN remote drops. Is it the account or the modem?
+
+Check `/var/log/trim-connect/pxy.info.log`:
+
+- `Got Account Unbind`, `account auth failed`, `401`: device-ID/account binding issue — see Q25.
+- `network is unreachable`, `dial tcp ...: connect: network is unreachable`, together with `3GPP registration state changed (home -> idle)` in ModemManager: the **5G modem registration is stuck**, not an FN account kick.
+
+Cause: after a 5G NR cell disappears or the network rejects NR registration, the ported SDX55 modem can stay in `state=4 (roaming)`, `tech=0` and fail to fall back to LTE. The new BAT shortens the forced LTE fallback threshold from 120 s to 30 s; if 5G drops again after write-back, it locks LTE for the rest of the boot.
+
+Inspect and recover manually:
+
+```bash
+systemctl show -p Environment --value k40-modem-mode   # should contain K40_MODE_BAD=30
+mmcli -m any | grep -E 'state:|access tech|signal quality'
+journalctl -t k40-modem-mode.sh -n 40 --no-pager
+```
+
+If 5G repeatedly stalls, lock LTE only — FN remote access, DDNS and IPv6 work normally on LTE.
+
+### Q27. I ran an older BAT or manually patched device_id/machine_id. Will the new BAT conflict?
+
+No. `k40-fn-identity-fix.py` is idempotent:
+
+- `/etc/device_id` is regenerated only when missing, malformed, or still the legacy `be518d480b214e8a8d101bbd85ae1fe1`; any valid unique ID is preserved;
+- `/usr/trim/etc/machine_id` is rewritten only when missing or when its first 32 chars do not match `device_id`, handling `chattr +i` automatically;
+- when neither ID changes, `accountsrv` / `trim_connect` are not restarted;
+- matching nginx and cellular drop-ins do not restart their services, and overwritten files are backed up under `/var/backups/k40-allinone/<timestamp>/`.
+
+Therefore old BAT → new BAT, manual fixes → new BAT, and repeated runs of the new BAT do not stack conflicts or rotate the device ID again.

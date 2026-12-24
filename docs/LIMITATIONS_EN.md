@@ -61,7 +61,7 @@ Read this before flashing. This is an unofficial community port, not a product s
 ### Cellular
 
 - MHI enumeration takes roughly 20–90 seconds; “searching/registering” for a while after boot is normal.
-- In some regions 5G registration is rejected; scripts self-heal by falling back to LTE (about 30–180 seconds).
+- In some regions 5G registration is rejected, or the modem gets stuck without registration after a 5G cell disappears and fails to fall back automatically. The new BAT forces LTE fallback after 30 seconds of abnormal state (120 s in older versions) and locks LTE if 5G drops again after write-back.
 - APN profiles are generic `cmnet` / `ctnet` / `3gnet`; special carriers/IoT SIMs may need manual APN settings.
 - No SIM, suspended service, unsupported bands or damaged RF calibration cannot be fixed by scripts.
 
@@ -69,6 +69,7 @@ Read this before flashing. This is an unofficial community port, not a product s
 
 - Clicking system upgrade in fnOS may overwrite `/usr/trim/www/assets`, nginx config, services and getty configuration, breaking CPU/GPU display, sidebar, UPS, process-list, fixed console header and app-center permission patches.
 - Back up config before upgrading and **re-run the BAT afterwards**; if frontend hashes/structure changed, patched files may need an update.
+- Upgrades may overwrite `trim_nginx.service.d/20-k40-shared-tmp.conf` or `k40-modem-mode.service.d/10-k40-fast-recover.conf`; re-running the BAT restores them. Do not delete an existing unique `/etc/device_id`/`machine_id`; reruns preserve them.
 - Upgrades may also overwrite underlying services such as `k40-assemble-md.service`; rerunning the BAT may not restore all boot services. Consider reflashing rootfs if the storage pool hangs at boot.
 
 ### UPS / charging policy
@@ -102,10 +103,27 @@ Read this before flashing. This is an unofficial community port, not a product s
 
 ### App-center package permission fixer
 
-- By default it only monitors `/vol1/appcenter-downloads/*-tpk` and the DDNS-GO directories under `/vol1/@appcenter/@appdata/@appmeta`; adjust paths if the pool is not mounted at `/vol1` or apps live elsewhere.
+- By default it monitors `/vol1/appcenter-downloads/*-tpk`, the DDNS-GO directories under `/vol1/@appcenter/@appdata/@appmeta`, and `/vol1/@appshare` + `/vol1/@appshare/fnosBrowser`; adjust paths if the pool is not mounted at `/vol1` or apps live elsewhere.
 - It only fixes `permission denied` caused by missing `x` bits on directories/executables. It cannot solve read-only mounts, full disks, corrupted files, wrong ownership or SELinux errors.
 - Runs in the background with inotify events plus a 1-second fallback scan. CPU usage is usually low, but very large target trees may add overhead.
 - It does not replace the app's own installer; incompatible packages or missing dependencies will still fail according to App Center logs.
+
+---
+
+### FN Connect and unique device ID
+
+- `/etc/device_id` and `/usr/trim/etc/machine_id` must be unique per device; never clone them from another device or image. Duplicate IDs cause cloud `Got Account Unbind` and `401` errors.
+- The first upgrade from an old image/old BAT generates new IDs and restarts `accountsrv`/`trim_connect`; sign out and sign back into the FN page once. Repeated BAT runs do not rotate them again.
+- `/usr/trim/etc/machine_id` is normally immutable; use `sudo chattr -i` before editing and restore `chattr +i` afterwards, otherwise writes fail with `Operation not permitted`.
+- `PrivateTmp=false` is the key to fixing `Ngx status: 100000101`; if a fnOS major update recreates `trim_nginx.service.d`, re-run the BAT.
+- These fixes do not address upstream broadband/cellular outages, DNS failures or fnOS account-server incidents.
+
+### Cellular 5G self-heal
+
+- The 30-second threshold only shortens the wait before forcing LTE fallback after a stall; it cannot improve weak 5G coverage or bypass carrier NR registration rejection.
+- If `state=4/tech=0` occurs again after writing 5G back, `k40-modem-mode` locks LTE for the rest of the current boot; 5G-first is restored after reboot.
+- If `k40-modem-mode.service` is not installed, the BAT only installs the drop-in and skips restart without affecting other services.
+- For the most stable FN remote access, lock LTE only; IPv6, DDNS and FN Connect all work normally on LTE.
 
 ---
 

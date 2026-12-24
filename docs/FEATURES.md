@@ -219,6 +219,7 @@ fork/exec /vol1/appcenter-downloads/DDNS-GO-6.18.3-tpk/cmd/install_init: permiss
 - 监控目标：
   - `/vol1/appcenter-downloads/*-tpk`（覆盖所有应用安装包目录，不再局限于 DDNS-GO）；
   - `/vol1/@appcenter/DDNS-GO`、`/vol1/@appdata/DDNS-GO`、`/vol1/@appmeta/DDNS-GO`；
+  - `/vol1/@appshare` 与 `/vol1/@appshare/fnosBrowser`（修复 Chrome/fygo-browser 安装时报“无法创建浏览器数据或下载目录”）；
 - 对缺少执行位的目录自动 `chmod | 0o111`（如 `644 → 755`）；对 `server/ddns-go-*` 可执行文件补执行位；确保 `/vol1/appcenter-downloads` 至少具备 other 执行位（`711/751`）；
 - 采用事件驱动（inotify 事件唤醒）加 1 秒周期兜底扫描，新建目录/解压文件后可快速修复，空闲时占用 CPU 很低；
 - `/etc/systemd/system/k40-appcenter-permfix.service`：开机自启，异常自动重启。
@@ -237,10 +238,104 @@ journalctl -u k40-appcenter-permfix -n 50 --no-pager
 - 该修复只补充目录/可执行文件缺少的权限位，不改变所有者，不修改用户数据；
 - 默认路径基于存储池位于 `/vol1`；如果你的存储池挂载在其他路径，需要修改脚本中的 `BASE` 与 `TARGET_GLOBS`；
 - 权限修复只适用于“缺少 x 位导致无法进入/执行”的情况；若遇到 SELinux、只读挂载或磁盘满等其他错误，请查看 `journalctl` 和应用中心日志。
+- `fygo-browser` 等应用还会把浏览器数据/下载目录放在 `/vol1/@appshare/fnosBrowser`；`trimacl` 可能把该目录重置为缺少执行位，脚本会同步恢复，不需要手动 `chmod`。
 
 ---
 
-## 九、安装文件与备份
+## 九、FN Connect 修复（Ngx 100000101 与设备唯一 ID）
+
+### 1. 问题现象
+
+- 开启 FN Connect 后系统通知：`FN Connect断连，原因：FN Gateway Issue 100000101`。
+- 日志 `/usr/trim/logs/network_service.log` 出现 `Ngx status: 100000101`，随后 `pxy client nas gateway not security, quit`。
+- 修复网关校验后，可能又出现 `pxy.info.log` 记录 `Got Account Unbind, Message`、`trim-connect` 记录 `pxy client quit code: 23` / `account auth failed`，随后 `accountsrv` 报 `check status code: 401, msg: Access token invalid`，表现为 FN 账号和远程访问几分钟内被全部踢掉。
+
+### 2. 原因
+
+1. **nginx 挂载命名空间隔离**：`trim_nginx.service` 默认 `PrivateTmp=true`，导致 nginx 进程处于独立挂载命名空间。`network_service` 的 `NgxMonitor::check_port` 会读取 `/proc/<pid>/exe` 并与 `/usr/trim/nginx/sbin/nginx` 做精确比较，此时读到的是 `/mnt/arch/var/lib/fnos/rootfs/usr/trim/nginx/sbin/nginx`，校验失败并写入 `Ngx status: 100000101`。
+2. **镜像内设备 ID 重复**：所有通过同一刷机包刷入的 K40 都使用镜像里写死的 `/etc/device_id`（`be518d480b214e8a8d101bbd85ae1fe1`）。`trim` 用 `/etc/device_id` 推导 `/usr/trim/etc/machine_id`（32 位设备 ID + 8 位后缀），`pxy` 的 run id 又由该 machine_id 生成。多台设备共用同一 ID 时，FN 云端可能判定设备冲突并下发 `Got Account Unbind`，账号 token 随之失效。
+
+### 3. 修复方式
+
+- 新增 systemd drop-in：`/etc/systemd/system/trim_nginx.service.d/20-k40-shared-tmp.conf`
+
+  ```ini
+  [Service]
+  PrivateTmp=false
+  ```
+
+  安装脚本仅在 drop-in 内容变化或 nginx 未运行时重启 `trim_nginx`，并校验 `PrivateTmp=no`、进程存活及 `/proc/<pid>/exe` 指向 `/usr/trim/nginx/sbin/nginx`。
+- 新增 `/usr/local/bin` 临时执行的 `k40-fn-identity-fix.py`（由 BAT 上传到 `/tmp/k40-allinone-install` 后运行）：
+  - 如果 `/etc/device_id` 缺失、不是 32 位十六进制，或等于旧镜像默认值 `be518d480b214e8a8d101bbd85ae1fe1`，则用 `secrets.token_hex(16)` 生成新的 32 位唯一 ID；
+  - 如果已经是其他合法唯一 ID，则原样保留，**不会在重复运行 BAT 时轮换**；
+  - 将 `/usr/trim/etc/machine_id` 同步为「当前 device_id + 原有 8 位后缀」（无有效后缀时随机生成 8 位十六进制）；
+  - 该文件默认带 immutable 属性（`chattr +i`），脚本会先 `chattr -i`，写入后恢复 `chmod 644`、`root:root` 和 `chattr +i`；
+  - 只有 device_id 或 machine_id 真的发生变化时，才重启 `accountsrv` 和 `trim_connect`；二者都未变化时直接跳过，不打断当前连接。
+
+### 4. 升级与重复运行说明
+
+- 从旧镜像/旧 BAT 升级：首次运行会生成新的 device_id 与 machine_id，并重启 `accountsrv`、`trim_connect`；之后需要在 FN 页面退出账号并重新登录一次，使云端绑定到新的 machine_id。
+- 再次运行新版 BAT：检测到两个 ID 已经一致且非旧默认值后不做任何修改，也不会重启账号/FN 服务。
+- 修改前的原文件会备份到 `/var/backups/k40-allinone/<时间戳>/`（包括 `/etc/device_id`、`/usr/trim/etc/machine_id`）。
+
+### 5. 验证方法
+
+```bash
+systemctl show -p PrivateTmp --value trim_nginx   # 输出 no
+cat /etc/device_id
+cat /usr/trim/etc/machine_id                       # 前 32 位应等于 device_id
+tail -n 20 /var/log/trim-connect/pxy.info.log      # run id 应以新的 device_id 开头
+journalctl -u trim_nginx -n 20 --no-pager
+```
+
+### 6. 注意事项
+
+- 不要在设备之间克隆 `/etc/device_id` 或 `/usr/trim/etc/machine_id`；每台设备必须唯一。
+- 如果旧账号仍缓存旧的绑定，退出 FN 账号并重新登录即可；仅重启服务不能刷新浏览器里的登录态。
+- 这两项修复只解决 FN 网关安全校验和重复设备 ID 导致的解绑/401，不解决上游网络中断或 fnOS 账号服务器故障。
+
+---
+
+## 十、基带 5G 掉网快速自愈（30 秒阈值）
+
+### 1. 问题现象
+
+K40 通过移植的 SDX55 基带联网时，偶尔会在使用几分钟后断网，`pxy.info.log` 报 `network is unreachable`，FN 账号界面显示离线/掉线，但并非云端下发解绑。
+
+### 2. 原因
+
+- 5G NR 注册被网络拒绝或 5G 小区消失后，模组可能停在 `state=4 (roaming)`、`tech=0 (none)` 的异常状态，并且不会自动回落 LTE。
+- ModemManager 日志表现为 `3GPP registration state changed (home -> idle)`，承载断开后进入 `idle/denied` 循环；内核日志没有基带崩溃或 MHI 重置，说明是 NAS 注册/回落逻辑卡住，而非硬件死机。
+- 原 `k40-modem-mode.service` 的异常判定阈值是 120 秒，因此每次卡死会造成约 2 分钟整机断网，看起来像 FN 被踢掉。
+
+### 3. 修复方式
+
+- 新增 `/etc/systemd/system/k40-modem-mode.service.d/10-k40-fast-recover.conf`：
+
+  ```ini
+  [Service]
+  Environment=K40_MODE_BAD=30
+  ```
+
+- 将“持续异常多少秒后强制切 LTE”的阈值由 120 秒缩短为 30 秒。脚本先强制落 LTE，注册恢复后再写回 `lte+5gnr`；如果写回 5G 后再次掉网，本轮会直接锁定 LTE，优先保证网络可用。
+- 若当前系统没有 `k40-modem-mode.service`，安装脚本只保留 drop-in 并打印 SKIP，不会报错；重复运行时 drop-in 内容相同则不会重启服务。
+
+### 4. 验证方法
+
+```bash
+systemctl show -p Environment --value k40-modem-mode   # 应包含 K40_MODE_BAD=30
+journalctl -t k40-modem-mode.sh -n 30 --no-pager
+mmcli -m any | grep -E 'state:|access tech|signal quality'
+```
+
+### 5. 注意事项
+
+- 该修复只是缩短异常恢复时间，不改变 5G NR 信号弱或运营商拒绝 NR 注册的客观条件。
+- 如果 5G 反复卡死，建议固定为 LTE only；LTE 下 FN 远程、DDNS 和 IPv6 均可正常使用。
+
+---
+
+## 十一、安装文件与备份
 
 ### 目标机主要文件
 
@@ -261,18 +356,21 @@ journalctl -u k40-appcenter-permfix -n 50 --no-pager
 | `/etc/systemd/system/k40-console-header.service` | 控制台标题服务 |
 | `/etc/systemd/system/getty@tty1.service.d/10-k40-header.conf` | getty tty1 附加配置 |
 | `/etc/systemd/system/getty@tty1.service.d/override.conf` | getty tty1 原配置（自动补充 `agetty -i`） |
-| `/usr/local/bin/k40-appcenter-permfix` | 应用中心权限修复守护脚本 |
+| `/usr/local/bin/k40-appcenter-permfix` | 应用中心权限修复守护脚本（含 `/vol1/@appshare/fnosBrowser`） |
 | `/etc/systemd/system/k40-appcenter-permfix.service` | 应用中心权限修复服务 |
+| `/etc/systemd/system/trim_nginx.service.d/20-k40-shared-tmp.conf` | nginx `PrivateTmp=false`（FN Connect 网关修复） |
+| `/usr/trim/etc/machine_id` | 由当前 `/etc/device_id` 派生；脚本仅在缺失或与 device_id 不一致时修复 |
+| `/etc/systemd/system/k40-modem-mode.service.d/10-k40-fast-recover.conf` | 基带 5G 掉网 30 秒自愈阈值 |
 
 ### 备份与回退
 
-- 每次运行 BAT 会备份被覆盖文件到 `/var/backups/k40-allinone/<时间戳>/`；
-- 安装脚本不修改 `/vol1` 中的用户数据；
+- 每次运行 BAT 会备份被覆盖文件到 `/var/backups/k40-allinone/<时间戳>/`，包括 `/etc/device_id`、`/usr/trim/etc/machine_id` 以及新增/已有的 nginx、基带 drop-in；
+- 安装脚本不修改 `/vol1` 中的用户数据；已有唯一设备 ID 不会被改写；
 - 回退单个文件可从对应备份目录复制，或刷回刷机包中的原始 rootfs（会丢失系统内改动）。
 
 ---
 
-## 十、功耗参考
+## 十二、功耗参考
 
 在测试设备上（K40，fnOS 待机、关闭屏幕、USB 供电）实测：
 

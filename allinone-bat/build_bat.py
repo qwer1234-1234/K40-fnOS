@@ -34,6 +34,9 @@ names = [
     "10-k40-header.conf",
     "k40-appcenter-permfix",
     "k40-appcenter-permfix.service",
+    "20-k40-shared-tmp.conf",
+    "k40-fn-identity-fix.py",
+    "10-k40-fast-recover.conf",
     "k40-allinone-install.sh",
 ]
 lf_only = {
@@ -50,6 +53,9 @@ lf_only = {
     "10-k40-header.conf",
     "k40-appcenter-permfix",
     "k40-appcenter-permfix.service",
+    "20-k40-shared-tmp.conf",
+    "k40-fn-identity-fix.py",
+    "10-k40-fast-recover.conf",
     "k40-allinone-install.sh",
 }
 for name in names:

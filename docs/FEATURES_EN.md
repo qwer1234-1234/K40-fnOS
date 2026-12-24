@@ -211,7 +211,8 @@ Error code 10237; the UI may only show “script failed for unknown reason”. T
 - `/usr/local/bin/k40-appcenter-permfix`: Python daemon using ctypes libc inotify to watch `/vol1/appcenter-downloads`.
 - Targets:
   - `/vol1/appcenter-downloads/*-tpk` (all package directories, not only DDNS-GO);
-  - `/vol1/@appcenter/DDNS-GO`, `/vol1/@appdata/DDNS-GO`, `/vol1/@appmeta/DDNS-GO`.
+  - `/vol1/@appcenter/DDNS-GO`, `/vol1/@appdata/DDNS-GO`, `/vol1/@appmeta/DDNS-GO`;
+  - `/vol1/@appshare` and `/vol1/@appshare/fnosBrowser` (fixes fygo-browser errors “cannot create browser data or download directory”).
 - Adds missing execute bits to directories (`mode | 0o111`, e.g. `644 → 755`), makes `server/ddns-go-*` executable, and ensures `/vol1/appcenter-downloads` has other-execute permission (`711/751`).
 - Event-driven via inotify with a 1-second fallback scan; new/extracted directories are fixed quickly and idle CPU usage is low.
 - `/etc/systemd/system/k40-appcenter-permfix.service`: enabled at boot and restarted automatically on failure.
@@ -230,10 +231,104 @@ Manually setting a test directory to `644` should be restored to `755` within ab
 - The fixer only adds missing permission bits; it does not change ownership or touch user data.
 - Default paths assume the storage pool is mounted at `/vol1`; adjust `BASE` and `TARGET_GLOBS` in the script if your pool is elsewhere.
 - It addresses failures caused by missing `x` bits. For SELinux, read-only mounts, full disks or other errors, check `journalctl` and App Center logs.
+- Apps such as `fygo-browser` also keep browser data/download directories under `/vol1/@appshare/fnosBrowser`; `trimacl` can reset it to a mode without execute permission. The fixer restores it automatically, so manual `chmod` is not required.
 
 ---
 
-## 9. Installed Files & Backups
+## 9. FN Connect Fix (Ngx 100000101 & Unique Device ID)
+
+### Symptoms
+
+- After enabling FN Connect, the system notifies `FN Connect断连，原因：FN Gateway Issue 100000101`.
+- `/usr/trim/logs/network_service.log` shows `Ngx status: 100000101`, followed by `pxy client nas gateway not security, quit`.
+- After fixing the gateway check, `pxy.info.log` may show `Got Account Unbind, Message`, `trim-connect` logs `pxy client quit code: 23` / `account auth failed`, and `accountsrv` reports `check status code: 401, msg: Access token invalid` — the FN account and remote access are kicked within minutes.
+
+### Causes
+
+1. **nginx mount-namespace isolation**: `trim_nginx.service` defaults to `PrivateTmp=true`, putting nginx in a separate mount namespace. `network_service`'s `NgxMonitor::check_port` reads `/proc/<pid>/exe` and compares it exactly with `/usr/trim/nginx/sbin/nginx`; it sees `/mnt/arch/var/lib/fnos/rootfs/usr/trim/nginx/sbin/nginx`, fails validation and writes `Ngx status: 100000101`.
+2. **Duplicate image device ID**: every K40 flashed with the same image shares the hard-coded `/etc/device_id` (`be518d480b214e8a8d101bbd85ae1fe1`). trim derives `/usr/trim/etc/machine_id` from it (32-hex device ID + 8-hex suffix), and pxy's run id is derived from machine_id. When multiple devices share that ID, the FN cloud can treat it as a device conflict and send `Got Account Unbind`, invalidating the account token.
+
+### Fix
+
+- Adds `/etc/systemd/system/trim_nginx.service.d/20-k40-shared-tmp.conf`:
+
+  ```ini
+  [Service]
+  PrivateTmp=false
+  ```
+
+  The installer restarts `trim_nginx` only when the drop-in changes or nginx is inactive, then verifies `PrivateTmp=no`, service state and that `/proc/<pid>/exe` points to `/usr/trim/nginx/sbin/nginx`.
+- Adds `k40-fn-identity-fix.py` (uploaded with the BAT and executed from `/tmp/k40-allinone-install`):
+  - If `/etc/device_id` is missing, not 32 hex characters, or still the legacy `be518d480b214e8a8d101bbd85ae1fe1`, it generates a new unique 32-hex ID with `secrets.token_hex(16)`;
+  - Any other valid unique ID is preserved and never rotated on repeated BAT runs;
+  - `/usr/trim/etc/machine_id` is synchronized to `current device_id + existing 8-hex suffix` (a random 8-hex suffix is generated if missing/invalid);
+  - Because machine_id is normally immutable (`chattr +i`), the script clears the attribute, writes the file, then restores `0644`, `root:root` and `chattr +i`;
+  - `accountsrv` and `trim_connect` are restarted only when an ID actually changed; otherwise they are left untouched.
+
+### Upgrade & re-run behavior
+
+- Upgrading from an old image/old BAT: the first run rotates both IDs and restarts `accountsrv`/`trim_connect`; sign out and sign back into the FN page once so the cloud binds the new machine_id.
+- Re-running the new BAT: when both IDs are already valid and consistent, nothing is changed and account/FN services are not restarted.
+- Original files are backed up under `/var/backups/k40-allinone/<timestamp>/` (including `/etc/device_id`, `/usr/trim/etc/machine_id` and nginx/modem drop-ins).
+
+### Verification
+
+```bash
+systemctl show -p PrivateTmp --value trim_nginx   # must be no
+cat /etc/device_id
+cat /usr/trim/etc/machine_id                       # first 32 chars must equal device_id
+tail -n 20 /var/log/trim-connect/pxy.info.log      # run id starts with the new device_id
+journalctl -u trim_nginx -n 20 --no-pager
+```
+
+### Notes
+
+- Never clone `/etc/device_id` or `/usr/trim/etc/machine_id` between devices; each device must be unique.
+- If the old account still caches the previous binding, sign out of FN and sign in again; restarting services alone does not refresh the browser session.
+- These fixes address FN gateway security validation and duplicate-ID unbind/401 only; they do not fix upstream network outages or fnOS account-server incidents.
+
+---
+
+## 10. Cellular 5G Fast Self-Heal (30-Second Threshold)
+
+### Symptom
+
+K40 occasionally loses Internet a few minutes after connecting through the ported SDX55 modem. `pxy.info.log` reports `network is unreachable`, and the FN page appears offline, although the cloud did not send an unbind.
+
+### Cause
+
+- After a 5G NR registration rejection or 5G cell disappearance, the modem can get stuck in `state=4 (roaming)`, `tech=0 (none)` and fail to fall back to LTE.
+- ModemManager logs show `3GPP registration state changed (home -> idle)`, then bearer disconnection and an `idle/denied` loop; kernel logs show no modem crash or MHI reset, confirming a NAS registration/fallback stall rather than dead hardware.
+- The original `k40-modem-mode.service` waited 120 seconds before forcing recovery, so every stall caused a ~2-minute outage that looked like FN being kicked.
+
+### Fix
+
+- Adds `/etc/systemd/system/k40-modem-mode.service.d/10-k40-fast-recover.conf`:
+
+  ```ini
+  [Service]
+  Environment=K40_MODE_BAD=30
+  ```
+
+- Shortens the "abnormal for N seconds before forcing LTE" threshold from 120 s to 30 s. The script forces LTE first, writes `lte+5gnr` back after registration recovers, and if 5G drops again it locks LTE for the rest of the boot to keep the network usable.
+- If `k40-modem-mode.service` is absent, the installer only keeps the drop-in and prints SKIP; on repeated runs an unchanged drop-in does not restart the service.
+
+### Verification
+
+```bash
+systemctl show -p Environment --value k40-modem-mode   # should contain K40_MODE_BAD=30
+journalctl -t k40-modem-mode.sh -n 30 --no-pager
+mmcli -m any | grep -E 'state:|access tech|signal quality'
+```
+
+### Notes
+
+- This reduces recovery time only; it cannot change weak 5G NR coverage or carrier NR registration rejections.
+- If 5G repeatedly stalls, lock LTE only — FN remote access, DDNS and IPv6 all work normally on LTE.
+
+---
+
+## 11. Installed Files & Backups
 
 | Path | Description |
 |---|---|
@@ -252,14 +347,17 @@ Manually setting a test directory to `644` should be restored to `755` within ab
 | `/etc/systemd/system/k40-console-header.service` | Console header service |
 | `/etc/systemd/system/getty@tty1.service.d/10-k40-header.conf` | getty tty1 drop-in |
 | `/etc/systemd/system/getty@tty1.service.d/override.conf` | Existing getty tty1 config (patched with `agetty -i`) |
-| `/usr/local/bin/k40-appcenter-permfix` | App-center permission fixer daemon |
+| `/usr/local/bin/k40-appcenter-permfix` | App-center permission fixer daemon (including `/vol1/@appshare/fnosBrowser`) |
 | `/etc/systemd/system/k40-appcenter-permfix.service` | App-center permission fixer service |
+| `/etc/systemd/system/trim_nginx.service.d/20-k40-shared-tmp.conf` | nginx `PrivateTmp=false` (FN Connect gateway fix) |
+| `/usr/trim/etc/machine_id` | Derived from `/etc/device_id`; repaired only if missing or inconsistent |
+| `/etc/systemd/system/k40-modem-mode.service.d/10-k40-fast-recover.conf` | 30-second cellular 5G self-heal threshold |
 
-Each run backs up overwritten files to `/var/backups/k40-allinone/<timestamp>/`. User data in `/vol1` is never modified. Restore individual files from the backup or reflash the package rootfs (losing in-system changes).
+Each run backs up overwritten files to `/var/backups/k40-allinone/<timestamp>/`, including `/etc/device_id`, `/usr/trim/etc/machine_id` and the nginx/modem drop-ins. User data in `/vol1` is never modified, and existing unique device IDs are preserved. Restore individual files from the backup or reflash the package rootfs (losing in-system changes).
 
 ---
 
-## 10. Power Draw Reference
+## 12. Power Draw Reference
 
 Measured on the test K40 (fnOS idle, screen off, USB powered):
 

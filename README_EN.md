@@ -21,7 +21,7 @@ An unofficial community port of **fnOS (Feiniu NAS OS)** for **Redmi K40 / K40 5
 | Document | Contents |
 |---|---|
 | [Flashing guide](docs/FLASHING_EN.md) / [中文](docs/FLASHING.md) | Partition preparation, TWRP steps, slot A/B boot, rollback |
-| [Features & patches](docs/FEATURES_EN.md) / [中文](docs/FEATURES.md) | Power key, CPU/GPU/RAM display, process list fix, UPS charging/direct supply, sidebar, fixed console header, app-center permission fixer |
+| [Features & patches](docs/FEATURES_EN.md) / [中文](docs/FEATURES.md) | Power key, CPU/GPU/RAM display, process list fix, UPS charging/direct supply, sidebar, fixed console header, app-center permission fixer, FN Connect fix, cellular fast recovery |
 | [Limitations & notes](docs/LIMITATIONS_EN.md) / [中文](docs/LIMITATIONS.md) | Known limits, compatibility, privacy, power draw, upgrade notes |
 | [FAQ](docs/FAQ_EN.md) / [中文](docs/FAQ.md) | Boot issues, mobile network, switching back to Android, upgrades |
 | [Building from source](docs/BUILD_EN.md) / [中文](docs/BUILD.md) | BAT build, boot image build, rootfs cleaning/packing |
@@ -87,6 +87,9 @@ See [Flashing guide](docs/FLASHING_EN.md) for details.
 | Right sidebar | Adds a battery card showing charge, UPS rule and power connection; resizes cards for readability |
 | Fixed console header | Keeps fnOS logo, hostname, login IP and Web UI address pinned at the top of tty1 while kernel/system logs scroll below |
 | App-center permission fixer | Automatically restores missing execute bits on `/vol1/appcenter-downloads/*-tpk` and DDNS-GO directories, fixing `permission denied` / “script failed for unknown reason” when installing DDNS-GO and similar apps |
+| App-center shared directory permissions | Also repairs `/vol1/@appshare` and `/vol1/@appshare/fnosBrowser`, fixing the Chrome/fygo-browser error “cannot create browser data or download directory” |
+| FN Connect fix | Adds a `trim_nginx` drop-in with `PrivateTmp=false` to fix `Ngx status: 100000101` / `FN Gateway Issue 100000101`; generates/synchronizes a unique `/etc/device_id` and `/usr/trim/etc/machine_id` to avoid `Got Account Unbind` and `401 Access token invalid` caused by duplicate image IDs |
+| Cellular 5G fast self-heal | Shortens the forced LTE fallback threshold from 120 s to 30 s when 5G registration gets stuck, reducing the ~2-minute outage that drops FN remote access |
 
 ### Fixed console header details
 
@@ -98,9 +101,21 @@ See [Flashing guide](docs/FLASHING_EN.md) for details.
 ### App-center permission fixer details
 
 - Installs `/usr/local/bin/k40-appcenter-permfix` and `k40-appcenter-permfix.service` (enabled at boot).
-- Uses inotify plus a periodic fallback scan on `/vol1/appcenter-downloads/*-tpk` and the DDNS-GO directories under `@appcenter/@appdata/@appmeta`; adds missing `x` bits (`755`) and makes `server/ddns-go-*` executable.
-- Only adds permission bits when missing; ownership and user data are not modified. Useful for app packages that declare `run-as: package`.
+- Uses inotify plus a periodic fallback scan on `/vol1/appcenter-downloads/*-tpk`, the DDNS-GO directories under `@appcenter/@appdata/@appmeta`, and `/vol1/@appshare` + `/vol1/@appshare/fnosBrowser`; adds missing `x` bits (`755`) and makes `server/ddns-go-*` executable.
+- Only adds permission bits when missing; ownership and user data are not modified. Useful for app packages that declare `run-as: package` (DDNS-GO, fygo-browser, etc.).
 - Inspect with `systemctl status k40-appcenter-permfix.service` and `journalctl -u k40-appcenter-permfix -n 50`.
+
+### FN Connect fix details
+
+- Gateway check: installs `/etc/systemd/system/trim_nginx.service.d/20-k40-shared-tmp.conf` (`PrivateTmp=false`) so nginx shares the host mount namespace with `network_service`; `/proc/<nginx>/exe` returns to `/usr/trim/nginx/sbin/nginx` and `Ngx status: 100000101` no longer occurs.
+- Device identity: every device flashed from the shared image had the same `/etc/device_id` (`be518d480b214e8a8d101bbd85ae1fe1`), and trim's `machine_id` derives from it. The script generates a new 32-hex ID only when the current file is the legacy default or invalid, then writes `/usr/trim/etc/machine_id` as the new device ID + 8-hex suffix. Existing unique IDs are preserved and never rotated on repeated runs.
+- `accountsrv` and `trim_connect` are restarted only when an ID actually changes; original files are backed up under `/var/backups/k40-allinone/<timestamp>/`. After the first upgrade from an old image, sign out and sign back into the FN account once; re-running the BAT will not change the ID.
+- Verification: `systemctl show -p PrivateTmp --value trim_nginx` should return `no`; the first 32 characters of `/etc/device_id` and `/usr/trim/etc/machine_id` must match and not equal the legacy ID; the run id in `/var/log/trim-connect/pxy.info.log` should start with the new ID.
+
+### Cellular 5G fast recovery
+
+- After a 5G NR registration rejection or 5G cell loss, the ported SDX55 modem can get stuck in `state=4, tech=0` without autonomously falling back to LTE, taking the whole system offline.
+- The script installs `/etc/systemd/system/k40-modem-mode.service.d/10-k40-fast-recover.conf` with `K40_MODE_BAD=30`, reducing the forced LTE fallback wait from 120 s to 30 s. If a write-back to 5G fails again, the script locks LTE for the rest of the boot to prioritize network and FN remote availability.
 
 See [Features & patches](docs/FEATURES_EN.md).
 
@@ -114,6 +129,8 @@ See [Features & patches](docs/FEATURES_EN.md).
 - fnOS major updates may overwrite frontend/service/`getty@tty1` configuration; **re-run the BAT** after upgrading to restore all patches.
 - The app-center permission fixer watches the `/vol1` volume by default; adapt the paths in the script if your storage pool is mounted elsewhere.
 - For always-plugged NAS use, watch thermals and battery safety. Measured idle USB-input power was about 2.0–2.4 W in the test setup; this is not a guarantee.
+- Running the new BAT over an older version or a manually patched FN setup is safe: existing unique `device_id`/`machine_id` values are preserved, matching drop-ins do not restart nginx/cellular services, and every overwritten file is backed up first.
+- When 5G is unstable the script first tries to restore 5G and locks LTE after repeated failures; if FN remote access is critical, consider locking LTE manually (see FAQ).
 - Unofficial community project, not affiliated with Xiaomi or fnOS.
 
 Full details: [Limitations & notes](docs/LIMITATIONS_EN.md), [FAQ](docs/FAQ_EN.md).
@@ -126,6 +143,9 @@ Full details: [Limitations & notes](docs/LIMITATIONS_EN.md), [FAQ](docs/FAQ_EN.m
 .
 ├── flash-package/              # Installer scripts and device scripts (large payloads in Releases)
 ├── allinone-bat/               # All-in-one BAT source and build/verify scripts
+│   ├── 20-k40-shared-tmp.conf              # nginx PrivateTmp=false (FN Connect gateway)
+│   ├── k40-fn-identity-fix.py              # idempotent device_id / machine_id fix
+│   ├── 10-k40-fast-recover.conf            # 30 s cellular 5G fallback threshold
 ├── rootfs-overlay/             # First-boot rootfs initialization files
 ├── tools/                      # Boot/initramfs build and rootfs staging scripts
 └── docs/                       # Chinese/English documentation

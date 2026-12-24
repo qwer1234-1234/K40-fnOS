@@ -67,7 +67,7 @@ A 槽 Android 未被覆盖时会直接回到 Android。注意不要清除或覆�
 
 1. 等待 20–90 秒，MHI 基带枚举需要时间；
 2. 确认 SIM 卡已插入且未欠费/停机；
-3. 再等 1–3 分钟，`k40-modem-mode.service` 会尝试 5G→4G 自愈；
+3. 再等约 30–60 秒，`k40-modem-mode.service` 会在检测到 5G 注册卡死后强制回落 LTE（新版 BAT 已将阈值缩短为 30 秒）；
 4. 仍无服务时重启模块或整机：
    ```bash
    sudo systemctl restart k40-modem-mode.service
@@ -134,7 +134,9 @@ A 槽 Android 未被覆盖时会直接回到 Android。注意不要清除或覆�
 
 ### Q18. 旧版本脚本升级到新 BAT 有影响吗？
 
-没有负面叠加影响。新 BAT 会先备份将被覆盖的文件到 `/var/backups/k40-allinone/<时间戳>/`，再覆盖安装并重启相关服务；已打补丁的 `resmon_service` 会检测并跳过；`k40-console-header`、`k40-appcenter-permfix` 等新服务会直接安装并设为开机自启。若担心，可先保留旧备份目录。
+没有负面叠加影响。新 BAT 会先备份将被覆盖的文件到 `/var/backups/k40-allinone/<时间戳>/`，再覆盖安装并重启相关服务；已打补丁的 `resmon_service` 会检测并跳过；`k40-console-header`、`k40-appcenter-permfix` 等新服务会直接安装并设为开机自启。
+
+新版新增的 FN Connect 与基带修复同样幂等：已有唯一 `device_id`/`machine_id` 不会再次轮换，`PrivateTmp=false` 与 `K40_MODE_BAD=30` 的 drop-in 内容一致时不会重启 nginx/基带服务。只有首次从旧镜像升级时才会生成新 ID，并在那一次重启账号与 FN 服务。若担心，可先保留旧备份目录。
 
 ### Q19. 如何卸载补丁 / 恢复原始界面？
 
@@ -165,7 +167,9 @@ fork/exec /vol1/appcenter-downloads/DDNS-GO-6.18.3-tpk/cmd/install_init: permiss
    journalctl -u k40-appcenter-permfix -n 50 --no-pager
    ```
 3. 确认 `/vol1/appcenter-downloads` 存在且 store pool 挂载在 `/vol1`；
-4. 重新在应用中心安装即可。该服务会修复所有 `*-tpk` 目录以及 DDNS-GO 的 `@appcenter/@appdata/@appmeta` 目录，安装完成后 DDNS-GO 默认监听 `9876` 端口。
+4. 重新在应用中心安装即可。该服务会修复所有 `*-tpk` 目录、DDNS-GO 的 `@appcenter/@appdata/@appmeta` 目录，以及 `/vol1/@appshare` 和 `/vol1/@appshare/fnosBrowser`。
+
+如果安装 Chrome 浏览器（`fygo-browser`）报“无法创建浏览器数据或下载目录，请检查存储空间和目录权限”，原因同样是 `trimacl` 重置了 `/vol1/@appshare/fnosBrowser` 权限；新版 `k40-appcenter-permfix` 会每秒兜底修复，无需手动 `chmod`。安装完成后 DDNS-GO 默认监听 `9876` 端口，浏览器应用按应用中心显示方式启动。
 
 如果日志里没有修复记录且仍报错，用 `ls -ld /vol1/appcenter-downloads /vol1/appcenter-downloads/*-tpk` 检查目录权限并查看应用中心日志；若存储池不在 `/vol1`，需要修改脚本中的路径。
 
@@ -191,3 +195,57 @@ journalctl -u k40-console-header -n 50 --no-pager
 ### Q24. 应用中心权限修复服务会修改我的文件内容或所有者吗？
 
 不会。它只在目录或 `server/ddns-go-*` 文件缺少执行位时执行 `chmod` 补齐权限位；不改变所有者，不写文件内容，不修改 `/vol1` 用户数据。
+
+---
+
+## 新增补丁：FN Connect、基带自愈与重复升级
+
+### Q25. 开启 FN Connect 后提示 `FN Gateway Issue 100000101`，或者过一会儿 FN 账号和远程全被踢掉怎么办？
+
+可能有前后两个问题：
+
+1. **`100000101` 网关安全检查失败**：`trim_nginx` 的 `PrivateTmp=true` 让 nginx 处于独立挂载命名空间，`network_service` 校验 `/proc/<nginx>/exe` 时失败。新版 BAT 会写入 `/etc/systemd/system/trim_nginx.service.d/20-k40-shared-tmp.conf`（`PrivateTmp=false`）并重启 `trim_nginx`。
+2. **账号被解绑 / 401**：所有刷机包共用旧 `/etc/device_id`，导致云端判定重复设备并下发 `Got Account Unbind`。新版 BAT 会生成唯一 `device_id`，并同步修复带 immutable 属性的 `/usr/trim/etc/machine_id`。
+
+运行新版 BAT 后，如果之前是旧镜像/旧脚本：
+
+1. 在 FN 页面退出账号，重新登录一次；
+2. 重新开启 FN Connect；
+3. 验证：
+   ```bash
+   systemctl show -p PrivateTmp --value trim_nginx   # 应为 no
+   cat /etc/device_id
+   cat /usr/trim/etc/machine_id                       # 前 32 位应一致
+   tail -n 30 /var/log/trim-connect/pxy.info.log      # run id 应以新 device_id 开头
+   ```
+如果日志里不再出现 `Got Account Unbind` 和 `401`，说明修复成功；仍掉线时请先看 `pxy.info.log` 是否报 `network is unreachable`（那是断网而非账号被踢，见 Q26）。
+
+### Q26. 用移动网络时过两三分钟断网，FN 远程也掉了，是账号还是基带问题？
+
+先看 `/var/log/trim-connect/pxy.info.log`：
+
+- 出现 `Got Account Unbind`、`account auth failed`、`401`：是设备 ID/账号绑定问题，见 Q25；
+- 出现 `network is unreachable`、`dial tcp ...: connect: network is unreachable`，同时 `ModemManager` 日志出现 `3GPP registration state changed (home -> idle)`：是 **5G 基带注册卡死**，不是 FN 账号被踢。
+
+原因：5G NR 小区消失或被网络拒绝后，移植的 SDX55 模组可能停在 `state=4 (roaming)`、`tech=0`，不会自动回落 LTE。新版 BAT 已把强制回落 LTE 的阈值从 120 秒缩短到 30 秒；如果写回 5G 后再次掉网，本轮会直接锁定 LTE。
+
+查看与临时处理：
+
+```bash
+systemctl show -p Environment --value k40-modem-mode   # 应包含 K40_MODE_BAD=30
+mmcli -m any | grep -E 'state:|access tech|signal quality'
+journalctl -t k40-modem-mode.sh -n 40 --no-pager
+```
+
+如果 5G 反复掉线，建议固定 LTE；LTE 下 FN 远程、DDNS 和 IPv6 均可正常使用。
+
+### Q27. 之前跑过旧 BAT，或者手动改过 device_id/machine_id，再跑新版会不会冲突？
+
+不会。新版 BAT 的 `k40-fn-identity-fix.py` 是幂等的：
+
+- `/etc/device_id` 只有在缺失、格式非法或仍是旧镜像默认值 `be518d480b214e8a8d101bbd85ae1fe1` 时才重新生成；已经是合法唯一 ID 就保留；
+- `/usr/trim/etc/machine_id` 只有在缺失或前 32 位与当前 `device_id` 不一致时才重写，并自动处理 `chattr +i` 不可变属性；
+- 两个 ID 都没有变化时，不重启 `accountsrv` / `trim_connect`；
+- nginx 和基带的 drop-in 内容一致时不重启对应服务，修改前先备份到 `/var/backups/k40-allinone/<时间戳>/`。
+
+因此旧版 BAT → 新版 BAT、手动修过 → 新版 BAT、以及同一新版 BAT 多次运行都不会叠加冲突或重复生成新设备 ID。

@@ -22,7 +22,11 @@ names = [
     "k40-ups-policy", "k40-ups-policy.service", "Setting-k40hw.js",
     "index-D1auxRov.js", "k40-console-header", "k40-console-header.service",
     "10-k40-header.conf", "k40-appcenter-permfix",
-    "k40-appcenter-permfix.service", "k40-allinone-install.sh",
+    "k40-appcenter-permfix.service",
+    "20-k40-shared-tmp.conf",
+    "k40-fn-identity-fix.py",
+    "10-k40-fast-recover.conf",
+    "k40-allinone-install.sh",
 ]
 assert all((":::K40-BEGIN " + n).encode("ascii") in b for n in names), "missing embedded section"
 markers = {m.group(1).decode("ascii"): m.end() for m in re.finditer(rb"(?m)^:::K40-BEGIN ([^\r\n]+)\r?$", b)}
@@ -52,6 +56,18 @@ assert "admin1234567891011" not in text
 assert "/dev/vcsa1" in (ROOT / "k40-console-header").read_text(encoding="utf-8")
 assert "TTYReset=no" in (ROOT / "10-k40-header.conf").read_text(encoding="utf-8")
 assert "*-tpk" in (ROOT / "k40-appcenter-permfix").read_text(encoding="utf-8")
+assert "/vol1/@appshare" in (ROOT / "k40-appcenter-permfix").read_text(encoding="utf-8")
+assert "PrivateTmp=false" in (ROOT / "20-k40-shared-tmp.conf").read_text(encoding="utf-8")
+identity = (ROOT / "k40-fn-identity-fix.py").read_text(encoding="utf-8")
+assert "be518d480b214e8a8d101bbd85ae1fe1" in identity
+assert "/usr/trim/etc/machine_id" in identity
+assert "K40_MODE_BAD=30" in (ROOT / "10-k40-fast-recover.conf").read_text(encoding="utf-8")
+install = (ROOT / "k40-allinone-install.sh").read_text(encoding="utf-8")
+assert "20-k40-shared-tmp.conf" in install and "k40-fn-identity-fix.py" in install
+assert "10-k40-fast-recover.conf" in install
 assert 'call :upload "10-k40-header.conf"' in text
 assert 'call :upload "k40-appcenter-permfix.service"' in text
+assert 'call :upload "20-k40-shared-tmp.conf"' in text
+assert 'call :upload "k40-fn-identity-fix.py"' in text
+assert 'call :upload "10-k40-fast-recover.conf"' in text
 print("OK: all checks passed (" + str(len(names)) + " sections)")

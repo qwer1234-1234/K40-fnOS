@@ -21,7 +21,7 @@
 | 文档 | 内容 |
 |---|---|
 | [刷机说明](docs/FLASHING.md) / [English](docs/FLASHING_EN.md) | 分区准备、TWRP 刷机步骤、A/B 槽启动、回退 |
-| [功能与补丁说明](docs/FEATURES.md) / [English](docs/FEATURES_EN.md) | 电源键、CPU/GPU/内存显示、进程修复、UPS 充电与直供、右侧状态栏、控制台固定标题、应用中心权限修复 |
+| [功能与补丁说明](docs/FEATURES.md) / [English](docs/FEATURES_EN.md) | 电源键、CPU/GPU/内存显示、进程修复、UPS 充电与直供、右侧状态栏、控制台固定标题、应用中心权限修复、FN Connect 修复、基带快速自愈 |
 | [注意事项与限制](docs/LIMITATIONS.md) / [English](docs/LIMITATIONS_EN.md) | 已知限制、兼容性、隐私、功耗、升级注意事项 |
 | [常见问题 FAQ](docs/FAQ.md) / [English](docs/FAQ_EN.md) | 无法开机、移动网络、切回 Android、升级失效、报错处理 |
 | [源码构建](docs/BUILD.md) / [English](docs/BUILD_EN.md) | BAT 构建、boot 镜像构建、rootfs 隐私清理与打包 |
@@ -87,6 +87,9 @@ copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.
 | 右侧状态栏 | 增加电量卡片，显示当前电量、UPS 规则和电源连接情况，并优化各卡片尺寸 |
 | 控制台固定标题 | 物理屏幕顶部始终固定显示 fnOS logo、主机名、登录 IP 与 Web UI 地址，系统日志只在下方滚动，不再刷掉登录信息 |
 | 应用中心权限修复 | 自动修复 `/vol1/appcenter-downloads/*-tpk` 等安装包目录缺失的可执行权限，解决安装 DDNS-GO 等应用时报 `permission denied` / “执行脚本出错且原因未知” |
+| 应用中心共享目录权限 | 同步修复 `/vol1/@appshare` 与 `/vol1/@appshare/fnosBrowser` 权限，解决 Chrome 浏览器（fygo-browser）安装时提示“无法创建浏览器数据或下载目录” |
+| FN Connect 修复 | 给 `trim_nginx` 增加 `PrivateTmp=false` drop-in，修复 `Ngx status: 100000101` / `FN Gateway Issue 100000101`；同步校验/生成唯一的 `/etc/device_id` 与 `/usr/trim/etc/machine_id`，避免云端判定重复设备下发 `Got Account Unbind` 及 `401 Access token invalid` |
+| 基带 5G 快速自愈 | 将 5G 注册卡死后强制回落 LTE 的阈值由 120 秒缩短为 30 秒，避免基带卡死导致约 2 分钟整机断网和 FN 远程掉线 |
 
 ### 控制台固定标题说明
 
@@ -98,9 +101,21 @@ copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.
 ### 应用中心权限修复说明
 
 - 安装 `/usr/local/bin/k40-appcenter-permfix` 与 `k40-appcenter-permfix.service`（开机自启）。
-- 通过 inotify + 周期扫描监控 `/vol1/appcenter-downloads/*-tpk`，以及 `@appcenter/@appdata/@appmeta` 下 DDNS-GO 相关目录；目录缺少 `x` 位时自动补为 `755`，并为 `server/ddns-go-*` 补可执行位。
-- 仅在权限不足时修改属性位，不改变文件所有者，不修改用户数据；适用于应用中心安装 `run-as: package` 类应用失败的情况。
+- 通过 inotify + 周期扫描监控 `/vol1/appcenter-downloads/*-tpk`、`@appcenter/@appdata/@appmeta` 下的 DDNS-GO 目录，以及 `/vol1/@appshare`、`/vol1/@appshare/fnosBrowser`；目录缺少 `x` 位时自动补为 `755`，并为 `server/ddns-go-*` 补可执行位。
+- 仅在权限不足时修改属性位，不改变文件所有者，不修改用户数据；适用于应用中心安装 `run-as: package` 类应用（DDNS-GO、fygo-browser 等）失败的情况。
 - 查看状态与日志：`systemctl status k40-appcenter-permfix.service`、`journalctl -u k40-appcenter-permfix -n 50`。
+
+### FN Connect 修复说明
+
+- 网关校验：新增 `/etc/systemd/system/trim_nginx.service.d/20-k40-shared-tmp.conf`（`PrivateTmp=false`），使 nginx 与 `network_service` 共享挂载命名空间，`/proc/<nginx>/exe` 恢复为 `/usr/trim/nginx/sbin/nginx`，不再出现 `Ngx status: 100000101`。
+- 设备唯一 ID：刷机包内所有设备共用旧 `/etc/device_id`（`be518d480b214e8a8d101bbd85ae1fe1`），且 `trim` 的 `machine_id` 由设备 ID 派生。脚本只在检测到旧默认值或非法值时生成新的 32 位十六进制 ID，并把 `/usr/trim/etc/machine_id` 同步为「新设备 ID + 8 位后缀」；已有唯一 ID 会保留，不会重复轮换。
+- 只有在 ID 发生变化时才重启 `accountsrv` 和 `trim_connect`；修改前原文件会备份到 `/var/backups/k40-allinone/<时间戳>/`。首次从旧镜像升级后需退出 FN 账号重新登录一次；重复运行脚本不会改变 ID。
+- 验证：`systemctl show -p PrivateTmp --value trim_nginx` 应为 `no`；`cat /etc/device_id` 与 `cat /usr/trim/etc/machine_id` 的前 32 位应一致且不能是旧默认值；日志 `/var/log/trim-connect/pxy.info.log` 中的 run id 应以新的 32 位 ID 开头。
+
+### 基带 5G 掉网快速自愈
+
+- 5G NR 注册被网络拒绝或 5G 小区消失后，移植的 SDX55 基带可能卡在 `state=4, tech=0` 而不自动回落到 LTE，造成整机断网。
+- 脚本通过 `/etc/systemd/system/k40-modem-mode.service.d/10-k40-fast-recover.conf` 设置 `K40_MODE_BAD=30`，将强制切 LTE 的等待阈值从 120 秒缩短到 30 秒；若写回 5G 后再次掉网，脚本会本轮锁定 LTE，优先保证网络和 FN 远程可用。
 
 详见 [功能与补丁说明](docs/FEATURES.md)。
 
@@ -114,6 +129,8 @@ copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.
 - fnOS 大版本升级可能覆盖前端/服务/`getty@tty1` 配置，升级后**重新运行 BAT** 即可恢复全部补丁。
 - 应用中心权限修复默认监控 `/vol1` 卷；如果存储池不在 `/vol1`，需自行调整脚本中的路径。
 - 手机长期插电当 NAS 时注意散热与电池安全；实测 USB 输入侧整机平均功耗约 2.0–2.4 W（测试环境，非保证值）。
+- 使用旧版本 BAT 或手动修过 FN 后，直接运行新版 BAT 不会产生冲突：已有唯一 `device_id`/`machine_id` 会保留，drop-in 文件内容一致时不会重启 nginx/基带服务；所有被覆盖文件都会先备份。
+- 5G 信号不稳定时脚本会先尝试恢复 5G，多次失败会锁定 LTE；若 FN 远程是刚需，建议手动固定 LTE（详见 FAQ）。
 - 项目为非官方社区作品，与小米、fnOS 官方无关。
 
 完整说明见 [注意事项与限制](docs/LIMITATIONS.md) 和 [FAQ](docs/FAQ.md)。
@@ -135,6 +152,9 @@ copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.
 │   ├── k40-powerkey / k40-ups-policy / server.py
 │   ├── k40-console-header / k40-console-header.service / 10-k40-header.conf
 │   ├── k40-appcenter-permfix / k40-appcenter-permfix.service
+│   ├── 20-k40-shared-tmp.conf              # nginx PrivateTmp=false（FN Connect 网关修复）
+│   ├── k40-fn-identity-fix.py              # device_id / machine_id 唯一化（幂等）
+│   ├── 10-k40-fast-recover.conf            # 基带 5G 掉网 30 秒自愈阈值
 │   ├── Setting-k40hw.js / index-D1auxRov.js
 │   └── k40-allinone-install.sh
 ├── rootfs-overlay/             # rootfs 首次开机自初始化文件

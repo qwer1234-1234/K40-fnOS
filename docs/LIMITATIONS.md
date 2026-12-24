@@ -61,7 +61,7 @@
 ### 1. 移动网络
 
 - MHI 枚举通常需要 20–90 秒；首次开机或重启后“正在搜索/注册网络”一段时间属正常现象。
-- 5G 注册在部分地区可能被网络拒绝，脚本会自动降级/回退 LTE 并自愈，耗时约 30–180 秒。
+- 5G 注册在部分地区可能被网络拒绝，或 5G 小区消失后模组卡在无注册状态且不自动回落；新版 BAT 会在持续异常 30 秒后强制切 LTE 恢复（旧版为 120 秒），若写回 5G 后再次掉网会锁定 LTE。
 - APN 为通用 `cmnet` / `ctnet` / `3gnet`，特殊运营商/物联网卡可能需要手动调整 APN。
 - 无 SIM、欠费、频段不支持或射频校准损坏时无法注册；脚本不能修复硬件/校准问题。
 - 如果长时间无服务，检查 SIM、飞行模式、APN，重启 `k40-modem-mode.service` 或整机。
@@ -70,6 +70,7 @@
 
 - 在 fnOS 内点击系统升级可能覆盖 `/usr/trim/www/assets`、nginx 配置、系统服务与 getty 配置，导致 BAT 补丁（CPU/GPU 显示、状态栏、UPS、进程修复、控制台固定标题、应用中心权限修复等）失效或页面结构不匹配。
 - 建议：升级前备份配置；升级后**重新运行 BAT**；若新版前端哈希/结构变化，需要等待补丁适配。
+- 升级还可能覆盖 `trim_nginx.service.d/20-k40-shared-tmp.conf` 或 `k40-modem-mode.service.d/10-k40-fast-recover.conf`；重新运行 BAT 会恢复。不要手动删除已有唯一 `/etc/device_id`/`machine_id`，重跑会保留它们。
 - 升级也可能覆盖 `k40-assemble-md.service` 等底层修复，导致存储池启动等待；重新运行 BAT 不能恢复所有底层服务，必要时重刷 rootfs 并重新配置。
 
 ### 3. UPS / 充电策略
@@ -103,10 +104,27 @@
 
 ### 7. 应用中心安装包权限修复
 
-- 默认只监控 `/vol1/appcenter-downloads/*-tpk` 以及 `/vol1/@appcenter/@appdata/@appmeta` 下的 DDNS-GO 目录；存储池不在 `/vol1` 或其他应用在其他路径时需自行调整。
+- 默认只监控 `/vol1/appcenter-downloads/*-tpk`、`/vol1/@appcenter/@appdata/@appmeta` 下的 DDNS-GO 目录，以及 `/vol1/@appshare`、`/vol1/@appshare/fnosBrowser`；存储池不在 `/vol1` 或其他应用在别的路径时需自行调整。
 - 仅修复目录/可执行文件缺少 `x` 位导致的 `permission denied`，不能解决只读挂载、磁盘满、文件损坏、所有者错误或 SELinux 等其他安装错误。
 - 权限修复在后台以 inotify 事件加 1 秒兜底轮询运行，会遍历目标目录；通常 CPU 占用很低，但目录中文件数量极大时可能增加开销。
 - 该修复不替代应用自身的安装脚本；若安装包声明不兼容或依赖缺失，仍会按应用中心日志报错。
+
+---
+
+### 8. FN Connect 与设备唯一 ID
+
+- `/etc/device_id` 和 `/usr/trim/etc/machine_id` 必须每台设备唯一，不能从其他设备或备份镜像克隆；重复 ID 会触发云端 `Got Account Unbind` 与 `401`。
+- 从旧镜像/旧 BAT 首次升级时会生成新 ID 并重启 `accountsrv`、`trim_connect`，需要在 FN 页面退出账号并重新登录一次；之后重复运行 BAT 不会再次轮换。
+- `/usr/trim/etc/machine_id` 默认带 immutable 属性；手动修改前需要 `sudo chattr -i`，改完再恢复 `chattr +i`，否则 `Operation not permitted`。
+- `PrivateTmp=false` 是解决 `Ngx status: 100000101` 的关键；fnOS 大版本升级若重建 `trim_nginx.service.d` 目录，需要重新运行 BAT。
+- 该修复不解决上游宽带/移动网络断开、DNS 故障或 fnOS 官方账号服务异常。
+
+### 9. 基带 5G 自愈
+
+- 30 秒阈值只是缩短“卡死后强制回落 LTE”的等待时间，无法让弱 5G 信号变好，也不能绕过运营商对 5G NR 注册的拒绝。
+- 若写回 5G 后再次发生 `state=4/tech=0`，`k40-modem-mode` 会在本轮开机内锁定 LTE；重启后恢复 5G 优先。
+- 如果当前系统没有安装 `k40-modem-mode.service`，BAT 只写入 drop-in 并跳过重启，不会影响其他服务。
+- 需要最稳定的 FN 远程时，建议直接把基带固定为 LTE；LTE 下 IPv6、DDNS 和 FN Connect 都可正常工作。
 
 ---
 
