@@ -4,11 +4,13 @@
 
 An unofficial community port of **fnOS (Feiniu NAS OS)** for **Redmi K40 / K40 5G / POCO F3 / Mi 11X (codename alioth, Snapdragon 870)**. This repository contains:
 
-- A flashable **K40 fnOS generic package** for slot A/B (kernel, initramfs, drivers, firmware and a privacy-cleaned rootfs)
-- The Windows **`K40-fnOS-allinone-fixes.bat`** all-in-one patch and its complete source code
-- Privacy-cleaning and first-boot initialization scripts
+- **V2.1.0 full flash package**: all system patches and QNN/AI acceleration components are preinstalled — **no BAT run required after flashing**
+- **V1.0.0 legacy flash package** and **`K40-fnOS-allinone-fixes.bat`** (kept unchanged in the V1.0.0 Release)
+- Privacy-cleaning and first-boot initialization scripts (unique device ID, SSH host keys, local modem data)
 - Detailed Chinese/English flashing, features, limitations and FAQ documentation
 
+> **Latest release**: **V2.1.0** (2026-12-25) — V1.0.0 structure plus every existing patch, QNN/AI acceleration and stronger privacy cleanup. The V1.0.0 Release and its assets remain untouched.
+>
 > **Status**: experimental community port, tested on fnOS 1.2.1011 / Linux 7.2.2-alioth #43. Flashing is at your own risk; back up first.
 >
 > **Default login**: `admin` / `admin1234567891011` — change it immediately after first login.
@@ -33,19 +35,34 @@ An unofficial community port of **fnOS (Feiniu NAS OS)** for **Redmi K40 / K40 5
 
 Prebuilt binaries are attached to **Releases**:
 
+### V2.1.0 (latest, all patches built in — no BAT needed)
+
 | Asset | Description |
 |---|---|
-| `K40-fnOS-flashpkg.zip.001` + `.002` | Complete flash package (split because it exceeds GitHub's 2 GiB per-asset limit) |
-| `K40-fnOS-allinone-fixes.bat` | All-in-one Windows patch script |
-| `SHA256SUMS.txt` | Release checksums |
+| `K40-fnOS-V2.1.0-flashpkg.zip.001` + `.002` | V2.1.0 complete flash package (split because of GitHub's 2 GiB limit) |
+| `SHA256SUMS.txt` | V2.1.0 release checksums |
 
-**Join the split package on Windows CMD:**
+**Join the split V2.1.0 package on Windows CMD:**
+
+```bat
+copy /b K40-fnOS-V2.1.0-flashpkg.zip.001 + K40-fnOS-V2.1.0-flashpkg.zip.002 K40-fnOS-V2.1.0-flashpkg.zip
+```
+
+Extract and run `安装飞牛.bat`. First boot initializes a unique device ID, SSH host keys and local modem data; no BAT is required.
+
+### V1.0.0 (legacy, assets unchanged)
+
+| Asset | Description |
+|---|---|
+| `K40-fnOS-flashpkg.zip.001` + `.002` | V1.0.0 complete flash package (run the BAT after flashing) |
+| `K40-fnOS-allinone-fixes.bat` | V1.0.0 all-in-one Windows patch script |
+| `SHA256SUMS.txt` | V1.0.0 release checksums |
 
 ```bat
 copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.zip
 ```
 
-Extract the joined ZIP and double-click `安装飞牛.bat`. Do not extract `.001` directly.
+See [V2.1.0 release notes](docs/V2.1.0-RELEASE.md).
 
 ---
 
@@ -57,7 +74,7 @@ Extract the joined ZIP and double-click `安装飞牛.bat`. Do not extract `.001
 4. **Boot**: slot A normally boots fnOS. For slot B, power off and hold **Volume Up + Power** to boot through Recovery.
 5. **Log in**: open `http://<phone-ip>:5666`, log in with `admin` / `admin1234567891011`, change the password immediately, and connect your own Wi-Fi.
 6. **Create a storage pool**: use `fnos_vol` in fnOS Storage.
-7. **Apply patches**: on a Windows PC in the same LAN, run `K40-fnOS-allinone-fixes.bat`, enter the K40 IP, username (default `admin`) and password. The script connects over SSH, elevates with `sudo`, and installs everything.
+7. **V2.1.0 users**: nothing else to install — every patch and AI service is preinstalled. V1.0.0 users (or after a major fnOS upgrade that overwrites patches) can run `K40-fnOS-allinone-fixes.bat` with the K40 LAN IP, username (`admin`) and password.
 
 See [Flashing guide](docs/FLASHING_EN.md) for details.
 
@@ -74,7 +91,7 @@ See [Flashing guide](docs/FLASHING_EN.md) for details.
 - **Other**: audio/speakers, display/touch, battery/fast charging, USB networking, SSH, USB OTG, fnOS lockless md bitmap compatibility, Photos write-permission fix.
 - **Privacy cleaning**: no original Wi-Fi password, SSH keys, IMEI/EFS/calibration, Photos DB, logs or personal files. On first boot, `/var/lib/rmtfs` is populated from the **phone's own modem partitions**, and SSH host keys and machine-id are regenerated.
 
-### All-in-one BAT patches
+### All-in-one patches (built into V2.1.0; available as BAT for V1.0.0)
 
 | Feature | Description |
 |---|---|

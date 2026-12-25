@@ -82,6 +82,7 @@ RD_SRC=/path/to/ramdisk-dir SRC_BOOT=/path/to/source-boot.img \
    - `usr/local/bin/k40-rmtfs-seed.sh`
    - `etc/systemd/system/k40-rmtfs-seed.service`
    - `etc/systemd/system/k40-ssh-keygen.service`
+   - `usr/local/bin/k40-fn-identity-fix.py` + `etc/systemd/system/k40-fn-identity-fix.service`（V2.1.0 起内置，启用 `multi-user.target.wants` 链接；首次开机生成唯一 `/etc/device_id`、`/usr/trim/etc/machine_id` 并同步 trim-sac capabilities 的 machineId，无需再运行 BAT）
 2. 清理原设备信息（类别）：
    - `/etc/NetworkManager/system-connections/*` 中的个人 WiFi 配置与连接 timestamp；
    - `/var/lib/NetworkManager/` 下的 leases、seen-bssids、timestamps、secret_key、state；
@@ -91,7 +92,9 @@ RD_SRC=/path/to/ramdisk-dir SRC_BOOT=/path/to/source-boot.img \
    - 旧 `/etc/machine-id` 与 `/var/lib/dbus/machine-id`，以及 `etc/trim/trim-sac/push/capabilities/*.json` 中的旧 machineId；
    - `etc/trim/trim.lic`（旧设备授权）与 fnOS 远端连接证书；
    - 相册/日志/应用数据库（Photo DB、eventlogger、qBittorrent 配置、Samba TDB、upower 历史、PostgreSQL 备份 CSV/日志等）；
-   - `/share/home/1000/webdav` 旧共享链接与 `/var/lib/k40/last-seen` 等运行状态。
+   - `/share/home/1000/webdav` 旧共享链接与 `/var/lib/k40/last-seen` 等运行状态；
+   - `/usr/trim/nginx/logs/`、`/var/tmp/` 监控/临时文件、`/etc/issue` 里的局域网 IP、`/etc/device_id.bak-*` 等备份；
+   - `/opt/qnn/backup`、`/opt/qnn/test`、`/opt/qnn/mobilenet`、`/opt/qnn/clip/test`、`/opt/qnn/face/samples` 等测试/备份/示例图片（V2.1.0 只保留 QNN 运行时、模型与服务）。
 3. 创建 `/home/admin`（uid/gid 与 `/etc/passwd` 中 admin 一致）并保留默认公开密码；
 4. 重新打包（不要带 xattrs，兼容 busybox tar）：
 

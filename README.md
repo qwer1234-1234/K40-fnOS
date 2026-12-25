@@ -4,11 +4,13 @@
 
 将 **飞牛 fnOS** 移植到 **Redmi K40 / K40 5G / POCO F3 / Mi 11X（代号 alioth，骁龙 870）** 的非官方社区项目。仓库包含：
 
-- 可刷入 A/B 槽的 **K40 飞牛 fnOS 通用刷机包**（内核、initramfs、完整驱动/固件与清理后的 rootfs）
-- 一键安装全部修复的 **`K40-fnOS-allinone-fixes.bat`** 及其完整源码
-- 隐私清理与首次开机自初始化脚本
+- **V2.1.0 完整刷机包**：已内置全部系统修复、电源/UPS/状态栏/APN/权限守护/QNN AI 加速组件，刷机后**无需再运行 BAT**
+- **V1.0.0 旧版刷机包**及 **`K40-fnOS-allinone-fixes.bat`**（V1.0.0 Release 与附件原样保留）
+- 隐私清理与首次开机自初始化脚本（唯一设备 ID、SSH 主机密钥、本机 modem 数据）
 - 详细的中英文刷机、功能、限制与 FAQ 文档
 
+> **最新版本**：**V2.1.0**（2026-12-25）—— 在 V1.0.0 结构基础上内置全部已有修复与 QNN/AI 加速组件，并强化隐私清理；V1.0.0 Release 及文件保持不变。
+>
 > **状态**：社区实验性移植，基于 fnOS 1.2.1011 / Linux 7.2.2-alioth #43 测试。刷机有风险，请先备份并自行承担风险。
 >
 > **默认登录**：`admin` / `admin1234567891011`（首次登录后请立即修改）
@@ -33,19 +35,36 @@
 
 构建好的二进制发布在 **Releases**：
 
+### V2.1.0（最新，已内置全部修复，无需 BAT）
+
 | 文件 | 说明 |
 |---|---|
-| `K40-fnOS-flashpkg.zip.001` + `.002` | 完整刷机包（> 2 GiB，按 GitHub 限制拆分） |
-| `K40-fnOS-allinone-fixes.bat` | 一键修复设置脚本（Windows） |
-| `SHA256SUMS.txt` | 发布文件校验值 |
+| `K40-fnOS-V2.1.0-flashpkg.zip.001` + `.002` | V2.1.0 完整刷机包（> 2 GiB，按 GitHub 限制拆分） |
+| `SHA256SUMS.txt` | V2.1.0 发布文件校验值 |
 
 **合并拆分包（Windows CMD）：**
+
+```bat
+copy /b K40-fnOS-V2.1.0-flashpkg.zip.001 + K40-fnOS-V2.1.0-flashpkg.zip.002 K40-fnOS-V2.1.0-flashpkg.zip
+```
+
+合并后解压，双击 `安装飞牛.bat` 即可；首次开机自动完成唯一设备 ID、SSH 主机密钥、本机 modem 数据初始化，**不需要再运行 BAT**。
+
+### V1.0.0（旧版，附件保持不变）
+
+| 文件 | 说明 |
+|---|---|
+| `K40-fnOS-flashpkg.zip.001` + `.002` | V1.0.0 完整刷机包（需要刷后运行 BAT 安装修复） |
+| `K40-fnOS-allinone-fixes.bat` | V1.0.0 配套一键修复设置脚本（Windows） |
+| `SHA256SUMS.txt` | V1.0.0 发布文件校验值 |
+
+**合并 V1 拆分包（Windows CMD）：**
 
 ```bat
 copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.zip
 ```
 
-合并后解压，双击 `安装飞牛.bat` 即可。不要直接解压 `.001`。
+详细版本说明见 [V2.1.0 发布说明](docs/V2.1.0-RELEASE.md)。
 
 ---
 
@@ -57,7 +76,7 @@ copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.
 4. **启动**：A 槽通常正常开机进入 fnOS；B 槽关机后长按 **音量上 + 电源键** 走 Recovery 路径启动。
 5. **登录**：访问 `http://<手机IP>:5666`，使用默认账号 `admin` / `admin1234567891011` 登录，立即修改密码并连接自己的 WiFi。
 6. **创建存储池**：在 fnOS【存储空间】中用 `fnos_vol` 创建存储池。
-7. **安装修复补丁**：在 Windows 电脑运行 `K40-fnOS-allinone-fixes.bat`，输入 K40 局域网 IP、用户名（默认 admin）和密码，脚本自动提权安装全部功能。
+7. **V2.1.0 用户**：无需额外操作，全部修复与 AI 组件的系统服务已在刷机包内预置。V1.0.0 用户（或升级 fnOS 后需要恢复补丁时）在 Windows 运行 `K40-fnOS-allinone-fixes.bat`，输入 K40 局域网 IP、用户名（默认 admin）和密码即可。
 
 详细步骤见 [刷机说明](docs/FLASHING.md)。
 
@@ -74,7 +93,7 @@ copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.
 - **其他**：音频/功放、屏幕/触控、电池/快充、USB 网络、SSH、USB OTG、fnOS lockless md bitmap 兼容、相册写入权限修复。
 - **隐私清理**：不携带原机 WiFi 密码、SSH 密钥、IMEI/EFS/基带校准、相册数据库、日志或个人文件；首次开机自动用**本机** modem 分区生成 `/var/lib/rmtfs`，并重新生成 SSH 主机密钥和 machine-id。
 
-### 全套修复 BAT
+### 全套修复（V2.1.0 已全部内置；V1.0.0 通过 BAT 安装）
 
 | 功能 | 说明 |
 |---|---|
@@ -133,7 +152,7 @@ copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.
 - 仅支持 **alioth**（Redmi K40 / K40 5G / POCO F3 / Mi 11X）；不要刷到其他机型。
 - 分区必须**手动准备**，安装脚本只检查并写入；`fnos_vol` 不会被格式化。
 - 默认密码公开写在文档中，**首次登录务必修改**。
-- fnOS 大版本升级可能覆盖前端/服务/`getty@tty1` 配置，升级后**重新运行 BAT** 即可恢复全部补丁。
+- fnOS 大版本升级可能覆盖前端/服务/`getty@tty1` 配置，升级后**重新运行 BAT** 即可恢复全部补丁；V2.1.0 刷机包已内置全部补丁，无需运行 BAT。
 - 应用中心权限修复默认监控 `/vol1` 卷；如果存储池不在 `/vol1`，需自行调整脚本中的路径。
 - 手机长期插电当 NAS 时注意散热与电池安全；实测 USB 输入侧整机平均功耗约 2.0–2.4 W（测试环境，非保证值）。
 - 使用旧版本 BAT 或手动修过 FN 后，直接运行新版 BAT 不会产生冲突：已有唯一 `device_id`/`machine_id` 会保留，drop-in 文件内容一致时不会重启 nginx/基带服务；所有被覆盖文件都会先备份。
@@ -166,7 +185,7 @@ copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.
 │   ├── 10-k40-fast-recover.conf            # 基带 5G 掉网 30 秒自愈阈值
 │   ├── Setting-k40hw.js / index-D1auxRov.js
 │   └── k40-allinone-install.sh
-├── rootfs-overlay/             # rootfs 首次开机自初始化文件
+├── rootfs-overlay/             # rootfs 首次开机自初始化文件（含唯一设备 ID 服务）
 ├── tools/                      # boot/initramfs 构建与 rootfs 准备脚本
 └── docs/                       # 中英文文档
 ```
