@@ -6,6 +6,7 @@ BASE = "/vol1/appcenter-downloads"
 APPSHARE = "/vol1/@appshare"
 BROWSER_SHARE = "/vol1/@appshare/fnosBrowser"
 APPMETA_PHOTOS = "/vol1/@appmeta/trim.photos"
+PHOTOS_ROOT = "/vol1/1000/Photos"
 TARGET_GLOBS = [
     BASE + "/*-tpk",
     "/vol1/@appcenter/DDNS-GO",
@@ -128,6 +129,58 @@ def fix_appmeta_photos():
     except Exception as e:
         log(f"setfacl {APPMETA_PHOTOS} failed: {e}")
 
+photos_dirty = True
+
+
+def fix_photos_tree():
+    """Normalize root-created photo files so user recycle-bin permanent delete can write them."""
+    global photos_dirty
+    photos_dirty = False
+    try:
+        uid = pwd.getpwnam("admin").pw_uid
+        gid = grp.getgrnam("Users").gr_gid
+    except KeyError:
+        return []
+    dirs = []
+    changed = 0
+    stack = [PHOTOS_ROOT]
+    while stack:
+        p = stack.pop()
+        try:
+            st = os.lstat(p)
+        except OSError:
+            continue
+        if not stat.S_ISDIR(st.st_mode):
+            continue
+        dirs.append(p)
+        if st.st_uid != uid:
+            try:
+                os.chown(p, uid, 0)
+                log(f"chown photo dir {p} admin:root")
+            except OSError:
+                pass
+        try:
+            with os.scandir(p) as it:
+                for e in it:
+                    try:
+                        if e.is_dir(follow_symlinks=False):
+                            stack.append(e.path)
+                        elif e.is_file(follow_symlinks=False):
+                            est = e.stat(follow_symlinks=False)
+                            if est.st_uid != uid or est.st_gid != gid:
+                                os.chown(e.path, uid, gid)
+                                if changed < 10:
+                                    log(f"chown photo {e.path} admin:Users")
+                                changed += 1
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+    if changed > 10:
+        log(f"chown photos total {changed}")
+    return dirs
+
+
 def fix_tree(path):
     dirs = []
     stack = [path]
@@ -165,9 +218,11 @@ def fix_tree(path):
     return dirs
 
 def maintenance():
+    global photos_dirty
     fix_base()
     fix_appshare()
     fix_appmeta_photos()
+    photo_dirs = fix_photos_tree() if photos_dirty else []
     for p in list(watched):
         if not os.path.isdir(p):
             watched.pop(p, None)
@@ -181,6 +236,8 @@ def maintenance():
     for t in targets:
         for d in fix_tree(t):
             add_watch(d)
+    for d in photo_dirs:
+        add_watch(d)
 
 def drain():
     if ifd < 0:
@@ -196,6 +253,7 @@ def drain():
             break
 
 def main():
+    global photos_dirty
     log("started")
     last_full = 0.0
     dirty = True
@@ -211,6 +269,7 @@ def main():
                 if ready:
                     drain()
                     dirty = True
+                    photos_dirty = True
             else:
                 time.sleep(0.1)
                 dirty = True

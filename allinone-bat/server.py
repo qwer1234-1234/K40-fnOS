@@ -27,8 +27,8 @@ UPS_CONFIG_DEFAULT = {
     "shutdownPolicyOnBattValue": 1,
     "usbDirectSupply": False,
 }
-PROFILES = ("Unicom", "Telecom", "Mobile")
-PROFILE_LABELS = {"Unicom": "中国联通", "Telecom": "中国电信", "Mobile": "中国移动"}
+PROFILES = ("Unicom", "Telecom", "Mobile", "Broadnet")
+PROFILE_LABELS = {"Unicom": "中国联通", "Telecom": "中国电信", "Mobile": "中国移动", "Broadnet": "中国广电"}
 APN_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 ENV = dict(os.environ)

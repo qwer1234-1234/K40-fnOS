@@ -251,7 +251,7 @@ fi
 echo "[OK] UPS 策略服务: $(systemctl is-active k40-ups-policy.service) / $(systemctl is-enabled k40-ups-policy.service)"
 echo '[OK] UPS 充电上限与低电量自动关机已启用。'
 
-echo "[5/11] 安装控制台顶部固定 logo/IP 与日志滚动显示..."
+echo "[5/11] 安装控制台顶部固定 logo/IP、日志滚动显示与刷屏服务屏蔽..."
 install -m 755 "$SRC/k40-console-header" /usr/local/bin/k40-console-header
 install -m 644 "$SRC/k40-console-header.service" /etc/systemd/system/k40-console-header.service
 install -d /etc/systemd/system/getty@tty1.service.d
@@ -283,6 +283,9 @@ systemctl daemon-reload
 systemctl enable k40-console-header.service >/dev/null 2>&1 || true
 systemctl restart k40-console-header.service
 systemctl restart getty@tty1.service 2>/dev/null || true
+# 屏蔽反复启动失败的 audiopd RPC 守护，避免每 5 秒刷 4 条 FastRPC No session available
+systemctl stop adsprpcd_audiopd.service >/dev/null 2>&1 || true
+systemctl mask adsprpcd_audiopd.service >/dev/null 2>&1 || true
 sleep 3
 if ! systemctl is-active --quiet k40-console-header.service; then
     echo '[ERROR] k40-console-header.service failed to start.'
@@ -292,7 +295,7 @@ fi
 echo "[OK] 控制台固定标题服务: $(systemctl is-active k40-console-header.service) / $(systemctl is-enabled k40-console-header.service)"
 echo '[OK] 顶部 logo/IP 固定显示，系统日志仅在下方滚动。'
 
-echo "[6/11] 安装应用中心安装包目录与相册 appmeta 权限自动修复..."
+echo "[6/11] 安装应用中心安装包目录、相册 appmeta ACL 与相册文件所有者自动修复..."
 install -m 755 "$SRC/k40-appcenter-permfix" /usr/local/bin/k40-appcenter-permfix
 install -m 644 "$SRC/k40-appcenter-permfix.service" /etc/systemd/system/k40-appcenter-permfix.service
 systemctl daemon-reload

@@ -77,6 +77,9 @@ assert 'call :upload "k40-apn-setup.sh"' in text
 assert "Broadnet" in (ROOT / "k40-apn-setup.sh").read_text(encoding="utf-8")
 assert "46015" in (ROOT / "k40-data").read_text(encoding="utf-8")
 assert "trim.photos" in (ROOT / "k40-appcenter-permfix").read_text(encoding="utf-8")
+assert "fix_photos_tree" in (ROOT / "k40-appcenter-permfix").read_text(encoding="utf-8")
+assert "Broadnet" in (ROOT / "server.py").read_text(encoding="utf-8")
+assert "adsprpcd_audiopd.service" in install
 assert "zstd" in (ROOT / "k40-zram-init.sh").read_text(encoding="utf-8")
 assert "chromium" in install
 print("OK: all checks passed (" + str(len(names)) + " sections)")
