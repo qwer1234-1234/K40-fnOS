@@ -85,13 +85,13 @@ See [Flashing guide](docs/FLASHING_EN.md) for details.
 | Low-battery shutdown | Adds percentage input for “until battery low”; shows notification “电量低于设定值，将于2min后自动关机” and shuts down after 2 minutes |
 | USB direct supply | After reaching the charge limit, enables direct supply mode; threshold shares the charge upper limit so the battery barely charges/discharges |
 | Right sidebar | Adds a battery card showing charge, UPS rule and power connection; resizes cards for readability |
-| Fixed console header | Keeps fnOS logo, hostname, login IP and Web UI address pinned at the top of tty1 while kernel/system logs scroll below |
+| Fixed console header | Keeps fnOS logo, hostname, login IP and Web UI address pinned at the top of tty1 while kernel/system logs scroll below; masks the failing `adsprpcd_audiopd.service` to stop the 5-second FastRPC `No session available` log flood |
 | App-center permission fixer | Automatically restores missing execute bits on `/vol1/appcenter-downloads/*-tpk` and DDNS-GO directories, fixing `permission denied` / “script failed for unknown reason” when installing DDNS-GO and similar apps |
 | App-center shared directory permissions | Also repairs `/vol1/@appshare` and `/vol1/@appshare/fnosBrowser`, fixing the Chrome/fygo-browser error “cannot create browser data or download directory” |
-| Photos appmeta ACL guard | Ensures `/vol1/@appmeta/trim.photos` keeps `user:postgres:--x` ACL so Photos database/recognition jobs do not fail with permission errors |
+| Photos ACL & ownership guard | Ensures `/vol1/@appmeta/trim.photos` keeps `user:postgres:--x` ACL and watches `/vol1/1000/Photos` to normalize root-owned uploads/backups to `admin:Users`, fixing recycle-bin permanent delete failures |
 | FN Connect fix | Adds a `trim_nginx` drop-in with `PrivateTmp=false` to fix `Ngx status: 100000101` / `FN Gateway Issue 100000101`; generates/synchronizes a unique `/etc/device_id` and `/usr/trim/etc/machine_id` to avoid `Got Account Unbind` and `401 Access token invalid` caused by duplicate image IDs |
 | Cellular 5G fast self-heal | Shortens the forced LTE fallback threshold from 120 s to 30 s when 5G registration gets stuck, reducing the ~2-minute outage that drops FN remote access |
-| Four-carrier APN | Configures Telecom (`ctnet`), Unicom (`3gnet`), Mobile (`cmnet`) and Broadnet (China Broadnet 46015 / `cbnet`) NetworkManager profiles, with automatic matching in `k40-data` / `k40-cell-watch` |
+| Four-carrier APN | Configures Telecom (`ctnet`), Unicom (`3gnet`), Mobile (`cmnet`) and Broadnet (China Broadnet 46015 / `cbnet`) NetworkManager profiles, with automatic matching in `k40-data` / `k40-cell-watch`; the Web mobile-network APN selector also lists all four incl. Broadnet |
 | zram swap | Enables `/dev/zram0` + zstd compressed swap (50% RAM, capped at 4 GiB, priority 100) at boot |
 | Chromium & certificate environment | Installs Chromium automatically; the current fnOS certificate backend defaults to Let's Encrypt production (no staging toggle) |
 
@@ -101,12 +101,14 @@ See [Flashing guide](docs/FLASHING_EN.md) for details.
 - Adds `-i` to the `agetty` invocation in `getty@tty1`'s `override.conf` when missing, so the login prompt no longer clears the screen; the original file is backed up under `/var/backups/k40-allinone/<timestamp>/`.
 - Parses `/etc/issue` for the logo, OS version, hostname, IPv4 addresses and Web UI port, and refreshes automatically when the IP changes.
 - Reserves about 14 fixed lines at the top and uses a terminal scroll region (DECSTBM) so logs scroll below.
+- Masks `adsprpcd_audiopd.service` (audio protection domain only), which otherwise retries every 5 seconds and floods FastRPC `No session available` kernel logs; CDSP/QNN is unaffected.
 
 ### App-center permission fixer details
 
 - Installs `/usr/local/bin/k40-appcenter-permfix` and `k40-appcenter-permfix.service` (enabled at boot).
 - Uses inotify plus a periodic fallback scan on `/vol1/appcenter-downloads/*-tpk`, the DDNS-GO directories under `@appcenter/@appdata/@appmeta`, and `/vol1/@appshare` + `/vol1/@appshare/fnosBrowser`; adds missing `x` bits (`755`) and makes `server/ddns-go-*` executable.
-- Only adds permission bits when missing; ownership and user data are not modified. Useful for app packages that declare `run-as: package` (DDNS-GO, fygo-browser, etc.).
+- Ensures `/vol1/@appmeta/trim.photos` keeps the `postgres` traverse ACL and watches `/vol1/1000/Photos` to chown root-owned photo files to `admin:Users`, fixing recycle-bin permanent-delete permission errors.
+- Only touches missing permission bits or abnormal Photos ownership; other user data is not modified. Useful for app packages that declare `run-as: package` (DDNS-GO, fygo-browser, etc.).
 - Inspect with `systemctl status k40-appcenter-permfix.service` and `journalctl -u k40-appcenter-permfix -n 50`.
 
 ### FN Connect fix details

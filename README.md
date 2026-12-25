@@ -85,13 +85,13 @@ copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.
 | 低电量关机 | “直到电量不足”增加百分比输入；低于阈值发通知“电量低于设定值，将于2min后自动关机”，2 分钟后关机 |
 | USB 直供 | 达到充电上限后自动开启直供，阈值与充电上限同值，电池几乎不充不放 |
 | 右侧状态栏 | 增加电量卡片，显示当前电量、UPS 规则和电源连接情况，并优化各卡片尺寸 |
-| 控制台固定标题 | 物理屏幕顶部始终固定显示 fnOS logo、主机名、登录 IP 与 Web UI 地址，系统日志只在下方滚动，不再刷掉登录信息 |
+| 控制台固定标题 | 物理屏幕顶部始终固定显示 fnOS logo、主机名、登录 IP 与 Web UI 地址，系统日志只在下方滚动；同时屏蔽反复启动失败的 `adsprpcd_audiopd.service`，避免 FastRPC `No session available` 每 5 秒刷屏 |
 | 应用中心权限修复 | 自动修复 `/vol1/appcenter-downloads/*-tpk` 等安装包目录缺失的可执行权限，解决安装 DDNS-GO 等应用时报 `permission denied` / “执行脚本出错且原因未知” |
 | 应用中心共享目录权限 | 同步修复 `/vol1/@appshare` 与 `/vol1/@appshare/fnosBrowser` 权限，解决 Chrome 浏览器（fygo-browser）安装时提示“无法创建浏览器数据或下载目录” |
-| 相册 appmeta 权限守护 | 自动检查并补齐 `/vol1/@appmeta/trim.photos` 的 `postgres` 用户 `--x` ACL，避免相册数据库/识图任务因权限不足失败 |
+| 相册权限与所有者守护 | 自动补齐 `/vol1/@appmeta/trim.photos` 的 `postgres` 用户 `--x` ACL；监听 `/vol1/1000/Photos`，将 `root` 属主的上传/备份照片自动改回 `admin:Users`，避免回收站永久删除报 `Does not exist or no permission` |
 | FN Connect 修复 | 给 `trim_nginx` 增加 `PrivateTmp=false` drop-in，修复 `Ngx status: 100000101` / `FN Gateway Issue 100000101`；同步校验/生成唯一的 `/etc/device_id` 与 `/usr/trim/etc/machine_id`，避免云端判定重复设备下发 `Got Account Unbind` 及 `401 Access token invalid` |
 | 基带 5G 快速自愈 | 将 5G 注册卡死后强制回落 LTE 的阈值由 120 秒缩短为 30 秒，避免基带卡死导致约 2 分钟整机断网和 FN 远程掉线 |
-| 四网 APN | 自动配置 Telecom（ctnet）、Unicom（3gnet）、Mobile（cmnet）、Broadnet（广电 46015 / cbnet）四个 NetworkManager profile，`k40-data` / `k40-cell-watch` 按运营商码自动匹配 |
+| 四网 APN | 自动配置 Telecom（ctnet）、Unicom（3gnet）、Mobile（cmnet）、Broadnet（广电 46015 / cbnet）四个 NetworkManager profile；`k40-data` / `k40-cell-watch` 按运营商码自动匹配，Web 移动网络页面 APN 下拉同步显示含广电在内的全部四家 |
 | zram 压缩 swap | 启用 `/dev/zram0` + zstd 压缩 swap，默认内存 50%、上限 4 GiB、优先级 100，开机自启 |
 | Chromium 与证书环境 | 自动安装 Chromium 浏览器；当前 fnOS 固件证书签发后端默认使用 Let's Encrypt 正式环境，无 staging 测试环境开关 |
 
@@ -101,13 +101,15 @@ copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.
 - 自动为 `getty@tty1` 的 `override.conf` 补上 `agetty -i`，避免登录提示清屏；原文件会备份到 `/var/backups/k40-allinone/<时间戳>/`。
 - 标题内容读取 `/etc/issue`，自动解析 logo、OS version、Hostname、IPv4 与 Web UI 端口；修改 IP 后会自动刷新。
 - 顶部固定区域约 14 行，下方通过终端滚动区域（DECSTBM）显示系统日志。
+- 屏蔽仅用于音频保护域的 `adsprpcd_audiopd.service`（该服务在本机反复启动失败并持续输出 FastRPC `No session available` 日志），不影响 CDSP/QNN。
 
 ### 应用中心权限修复说明
 
 - 安装 `/usr/local/bin/k40-appcenter-permfix` 与 `k40-appcenter-permfix.service`（开机自启）。
 - 通过 inotify + 周期扫描监控 `/vol1/appcenter-downloads/*-tpk`、`@appcenter/@appdata/@appmeta` 下的 DDNS-GO 目录，以及 `/vol1/@appshare`、`/vol1/@appshare/fnosBrowser`；目录缺少 `x` 位时自动补为 `755`，并为 `server/ddns-go-*` 补可执行位。
 - 同步检查 `/vol1/@appmeta/trim.photos` 的 POSIX ACL：缺失 `user:postgres:--x` 时自动补回，避免相册上传/人脸识别等数据库访问失败。
-- 仅在权限不足时修改属性位，不改变文件所有者，不修改用户数据；适用于应用中心安装 `run-as: package` 类应用（DDNS-GO、fygo-browser 等）失败的情况。
+- 监听 `/vol1/1000/Photos`：新上传或手机备份生成的文件若属主为 `root:root`，自动改为 `admin:Users 644`，修复相册回收站永久删除失败。
+- 仅在权限不足或相册文件属主异常时修改属性，不修改其他用户数据；适用于应用中心安装 `run-as: package` 类应用（DDNS-GO、fygo-browser 等）失败的情况。
 - 查看状态与日志：`systemctl status k40-appcenter-permfix.service`、`journalctl -u k40-appcenter-permfix -n 50`。
 
 ### FN Connect 修复说明
