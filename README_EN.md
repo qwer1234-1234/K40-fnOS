@@ -91,6 +91,35 @@ See [Flashing guide](docs/FLASHING_EN.md) for details.
 - **Other**: audio/speakers, display/touch, battery/fast charging, USB networking, SSH, USB OTG, fnOS lockless md bitmap compatibility, Photos write-permission fix.
 - **Privacy cleaning**: no original Wi-Fi password, SSH keys, IMEI/EFS/calibration, Photos DB, logs or personal files. On first boot, `/var/lib/rmtfs` is populated from the **phone's own modem partitions**, and SSH host keys and machine-id are regenerated.
 
+### 🔥 QNN / Hexagon CDSP AI Acceleration (V2.1.0 Highlight)
+
+V2.1.0 wires the Snapdragon 870's **Hexagon 698 CDSP** into fnOS Photos' AI workflow: controlled by the system AI-acceleration toggle, called by the Photos AI manager, with automatic CPU fallback and real NPU usage in Resource Monitor.
+
+**Architecture & principle**
+
+- **Accelerator**: Hexagon 698 CDSP (V66, with Hexagon Tensor Accelerator) — not Adreno GPU, not ARM CPU.
+- **Stack**: Qualcomm QNN 2.32.6.250402 with the **V66 DSP backend** (`libQnnDsp.so` / `libQnnDspV66Stub.so` / `lib/hexagon-v66/unsigned/libQnnDspV66Skel.so`), not the V68+ HTP path.
+- **Execution path**: 8-bit quantized QNN DSP model (`.so`) → ARM-side `qnn-net-run` → `libQnnDsp.so` → FastRPC `/dev/fastrpc-cdsp` → CDSP `remoteproc1` → Hexagon 698 inference.
+- **Split of work**: ARM handles image decode, resize, NMS, 5-point landmark alignment and normalization; CDSP runs the quantized convolution/matrix layers. `k40-cdsp.service` starts `remoteproc1` at boot and waits for `/dev/fastrpc-cdsp`.
+
+**Call path**
+
+1. **Setting**: System Settings → AI acceleration → `Qualcomm Hexagon NPU`; stored as `setting-hardware-id` in `ai_manager`'s PostgreSQL `kv` table.
+2. **Photos face task**: `ai_manager` runs `/usr/trim/lib/ai_manager/com.trim.face_det/cp311/face_det.bin`, a QNN wrapper. Only when the NPU is selected, CDSP state is `running`, `/dev/fastrpc-cdsp` exists and QNN files are complete, it execs `/opt/qnn/official_face/qnn_face_det_server.py`; otherwise it falls back to the original CPU binary `face_det.bin.orig`.
+3. **Official RPC bridge**: the QNN service listens on `/run/com.trim.face_det_internal.sock` (0600), implements `healthCheck` / `inferFaceDet`, and uses QNN official `libofficial_det.so` + `libofficial_rec.so` to return 512-d embeddings and face boxes.
+4. **Standalone face API**: `k40-qnn-face.service` on `:8100` exposes `/health`, `/detect`, `/faces`, `/embed` using SCRFD-500M (640×640) + MobileFaceNet `w600k_mbf` (112×112, 512-d), returning boxes, 5-point landmarks and L2-normalized embeddings.
+5. **NPU usage accounting**: the kernel lacks `CONFIG_QCOM_STATS`, so `qcom-stats-provider.service` provides a user-space `/run/qcom_stats/cdsp`; QNN tasks accumulate 19.2 MHz busy ticks via `cdsp_busy_mark.py`, and `libhwinfo`/Resource Monitor computes NPU percentage. The earlier ~1-minute false-100% tail after face tasks is fixed.
+
+**What it does and what gets faster**
+
+- **Built-in models**: SCRFD-500M face detection and MobileFaceNet face recognition (8-bit QNN DSP); fnOS official `det.onnx` / `rec.onnx` converted to 8-bit DSP libraries (`libofficial_det.so` / `libofficial_rec.so`) for the official Photos AI face pipeline.
+- **Workloads**: batch face detection, 5-point landmark alignment, 512-d embedding extraction, face clustering / similar-face search, incremental scans of new photos, and HTTP API use from scripts/third-party tools. Additional 8-bit QNN DSP models can be added with the same conversion flow.
+- **Speedup**: during bulk album scans, multi-face photos and repeated clustering, detection/embedding inference is offloaded from ARM CPU to CDSP, leaving CPU headroom for PostgreSQL, thumbnails and services. Measured on K40: SCRFD detection ~190–270 ms; 2 faces detect + batch recognize ~410–450 ms; single 112×112 embedding ~200 ms (includes `qnn-net-run` startup; varies with resolution, face count and load).
+- **Accuracy**: QNN 8-bit embeddings vs ONNX Runtime FP32 show ~0.92–0.96 cosine similarity; boxes and scores are essentially consistent.
+- **Scope**: `k40-clip.service` (`:8101`, MobileCLIP image/text embeddings and zero-shot classification) uses **ONNX Runtime CPU**, not QNN/CDSP; video transcoding uses Venus V4L2. QNN is not generic plug-and-play for arbitrary models — new models still need offline conversion and quantization calibration.
+
+See [V2.1.0 release notes](docs/V2.1.0-RELEASE.md) for full details, interfaces and verification.
+
 ### All-in-one patches (built into V2.1.0; available as BAT for V1.0.0)
 
 | Feature | Description |

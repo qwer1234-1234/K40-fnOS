@@ -93,6 +93,35 @@ copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.
 - **其他**：音频/功放、屏幕/触控、电池/快充、USB 网络、SSH、USB OTG、fnOS lockless md bitmap 兼容、相册写入权限修复。
 - **隐私清理**：不携带原机 WiFi 密码、SSH 密钥、IMEI/EFS/基带校准、相册数据库、日志或个人文件；首次开机自动用**本机** modem 分区生成 `/var/lib/rmtfs`，并重新生成 SSH 主机密钥和 machine-id。
 
+### 🔥 QNN / Hexagon CDSP AI 加速（V2.1.0 核心亮点）
+
+V2.1.0 把骁龙 870 的 **Hexagon 698 CDSP** 接入了 fnOS 相册 AI 工作流：由系统设置中的 AI 加速开关控制，由相册 AI 管理器实际调用，失败自动回退 CPU，并能在资源管理器看到真实 NPU 占用。
+
+**硬件与底层原理**
+
+- **加速单元**：Hexagon 698 CDSP（V66 架构，含 Hexagon Tensor Accelerator），不是 Adreno GPU，也不是 ARM CPU。
+- **QNN 栈**：Qualcomm QNN 2.32.6.250402，使用 **V66 DSP 后端**（`libQnnDsp.so` / `libQnnDspV66Stub.so` / `lib/hexagon-v66/unsigned/libQnnDspV66Skel.so`），不是 V68+ 的 HTP 路径。
+- **执行链路**：8-bit 量化 QNN DSP 模型（`.so`）→ ARM 侧 `qnn-net-run` → `libQnnDsp.so` → FastRPC `/dev/fastrpc-cdsp` → CDSP `remoteproc1` → Hexagon 698 推理。
+- **异构分工**：ARM 负责图像解码、缩放、NMS、5 点关键点对齐与向量归一化；CDSP 负责模型中计算量最大的量化卷积/矩阵运算。`k40-cdsp.service` 开机拉起 `remoteproc1` 并等待 `/dev/fastrpc-cdsp`。
+
+**工作线路**
+
+1. **设置开关**：系统设置 → AI 加速选择 `Qualcomm Hexagon NPU`，写入 `ai_manager` 数据库 `kv` 表 `setting-hardware-id`。
+2. **相册人脸**：`ai_manager` 调用 `/usr/trim/lib/ai_manager/com.trim.face_det/cp311/face_det.bin`；该文件是 QNN 包装脚本，仅在选中 Hexagon NPU、CDSP 为 `running`、`/dev/fastrpc-cdsp` 存在且 QNN 文件齐全时，替换执行 `/opt/qnn/official_face/qnn_face_det_server.py`；否则自动回退原 CPU 程序 `face_det.bin.orig`。
+3. **官方协议桥接**：QNN 服务监听 `/run/com.trim.face_det_internal.sock`（0600），实现 `ai_manager` 的 `healthCheck` / `inferFaceDet` 内部 RPC，使用 QNN 化的官方 `libofficial_det.so` + `libofficial_rec.so`，返回 512 维 embedding 与人脸框。
+4. **独立人脸 API**：`k40-qnn-face.service` 监听 `:8100`，提供 `/health`、`/detect`、`/faces`、`/embed`，使用 SCRFD-500M（640×640）+ MobileFaceNet `w600k_mbf`（112×112，512 维），输出人脸框、5 点关键点与 L2 归一化特征。
+5. **NPU 占用采样**：内核无 `CONFIG_QCOM_STATS`，由 `qcom-stats-provider.service` 提供用户态 `/run/qcom_stats/cdsp`；QNN 任务通过 `cdsp_busy_mark.py` 累加 19.2 MHz busy ticks，provider 换算 sleep/idle ticks 后由资源管理器显示 NPU 百分比，并修复了任务结束后约 1 分钟的假 100% 拖尾。
+
+**能完成的工作与提速场景**
+
+- **已内置模型**：SCRFD-500M 人脸检测、MobileFaceNet 人脸识别（8-bit QNN DSP）；fnOS 官方人脸检测 `det.onnx` / 识别 `rec.onnx` 已转为 8-bit DSP 模型（`libofficial_det.so` / `libofficial_rec.so`），用于相册官方 AI 人脸流水线。
+- **典型任务**：相册批量人脸检测、5 点关键点对齐、512 维特征提取、人物聚类/相似人脸识别；新照片增量识别；通过 HTTP API 为脚本或第三方提供人脸检测与特征提取；后续可按同样流程扩展其他 8-bit QNN DSP 模型。
+- **提速点**：批量相册扫描、多脸照片识别、重复聚类/重新识别时，把检测和特征提取从 ARM CPU 卸载到 CDSP，降低 CPU 占用，给 PostgreSQL、缩略图和其他系统服务留出算力。K40 实测：SCRFD 检测约 190–270 ms，2 张脸检测+批量识别约 410–450 ms，单张 112×112 特征约 200 ms（含 `qnn-net-run` 启动开销；实际随分辨率、人脸数与负载波动）。
+- **精度**：QNN 8-bit 特征与 ONNX Runtime FP32 特征余弦相似度约 0.92–0.96，检测框/置信度基本一致。
+- **边界**：`k40-clip.service`（`:8101`）的 MobileCLIP 图片/文本向量服务使用 **ONNX Runtime CPU**，不是 QNN/CDSP 推理；视频转码走 Venus V4L2，也与 QNN 无关。QNN 当前不是任意模型即插即用，新模型仍需离线转换与量化校准。
+
+完整原理、接口、实测与验证见 [V2.1.0 发布说明](docs/V2.1.0-RELEASE.md)。
+
 ### 全套修复（V2.1.0 已全部内置；V1.0.0 通过 BAT 安装）
 
 | 功能 | 说明 |
