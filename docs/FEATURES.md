@@ -220,6 +220,7 @@ fork/exec /vol1/appcenter-downloads/DDNS-GO-6.18.3-tpk/cmd/install_init: permiss
   - `/vol1/appcenter-downloads/*-tpk`（覆盖所有应用安装包目录，不再局限于 DDNS-GO）；
   - `/vol1/@appcenter/DDNS-GO`、`/vol1/@appdata/DDNS-GO`、`/vol1/@appmeta/DDNS-GO`；
   - `/vol1/@appshare` 与 `/vol1/@appshare/fnosBrowser`（修复 Chrome/fygo-browser 安装时报“无法创建浏览器数据或下载目录”）；
+  - `/vol1/@appmeta/trim.photos` 的 POSIX ACL（缺失 `user:postgres:--x` 时自动补回，避免相册数据库/识图任务权限不足）；
 - 对缺少执行位的目录自动 `chmod | 0o111`（如 `644 → 755`）；对 `server/ddns-go-*` 可执行文件补执行位；确保 `/vol1/appcenter-downloads` 至少具备 other 执行位（`711/751`）；
 - 采用事件驱动（inotify 事件唤醒）加 1 秒周期兜底扫描，新建目录/解压文件后可快速修复，空闲时占用 CPU 很低；
 - `/etc/systemd/system/k40-appcenter-permfix.service`：开机自启，异常自动重启。
@@ -335,7 +336,16 @@ mmcli -m any | grep -E 'state:|access tech|signal quality'
 
 ---
 
-## 十一、安装文件与备份
+## 十一、zram 压缩 swap、四网 APN、Chromium 与证书环境
+
+- **zram**：K40 内核已内建 `CONFIG_ZRAM=y` 与 zstd 压缩；安装脚本写入 `/usr/local/bin/k40-zram-init.sh` 和 `/etc/systemd/system/k40-zram.service`，按内存 50%（512 MiB～4 GiB）初始化 `/dev/zram0` 并 `swapon -p 100`。
+- **四网 APN**：安装 `/usr/local/bin/k40-apn-setup.sh`、`k40-data`、`k40-cell-watch`，自动创建/修正 Telecom（ctnet）、Unicom（3gnet）、Mobile（cmnet）、Broadnet（广电 46015 / cbnet）四个 profile；`k40-data` 根据 MCC/MNC 自动选择对应 profile。
+- **Chromium**：安装流程检测 `chromium`，缺失时通过 `apt-get install -y chromium` 安装，桌面出现 Chrome 浏览器图标。
+- **证书环境**：fnOS 1.2.1011 的证书签发后端由 `/usr/trim/bin/trim-connect/trim-connect` 处理，二进制中仅包含 Let's Encrypt 正式目录 `https://acme-v02.api.letsencrypt.org/directory`，不包含 `acme-staging-v02`；前端也无“测试环境”开关或 staging 请求字段。因此当前版本默认即正式环境，无需修改固件。
+
+---
+
+## 十二、安装文件与备份
 
 ### 目标机主要文件
 
@@ -361,6 +371,8 @@ mmcli -m any | grep -E 'state:|access tech|signal quality'
 | `/etc/systemd/system/trim_nginx.service.d/20-k40-shared-tmp.conf` | nginx `PrivateTmp=false`（FN Connect 网关修复） |
 | `/usr/trim/etc/machine_id` | 由当前 `/etc/device_id` 派生；脚本仅在缺失或与 device_id 不一致时修复 |
 | `/etc/systemd/system/k40-modem-mode.service.d/10-k40-fast-recover.conf` | 基带 5G 掉网 30 秒自愈阈值 |
+| `/usr/local/bin/k40-zram-init.sh` / `k40-zram.service` | zram0 + zstd 压缩 swap 初始化 |
+| `/usr/local/bin/k40-apn-setup.sh` / `k40-data` / `k40-cell-watch` | 四网 APN（含广电 Broadnet 46015/cbnet） |
 
 ### 备份与回退
 
@@ -370,7 +382,7 @@ mmcli -m any | grep -E 'state:|access tech|signal quality'
 
 ---
 
-## 十二、功耗参考
+## 十三、功耗参考
 
 在测试设备上（K40，fnOS 待机、关闭屏幕、USB 供电）实测：
 
