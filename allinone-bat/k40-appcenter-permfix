@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Keep appcenter package/app directories and /vol1/@appshare usable by app users."""
-import ctypes, glob, os, pwd, grp, select, stat, sys, time
+import ctypes, glob, os, pwd, grp, select, stat, struct, subprocess, sys, time
 
 BASE = "/vol1/appcenter-downloads"
 APPSHARE = "/vol1/@appshare"
 BROWSER_SHARE = "/vol1/@appshare/fnosBrowser"
+APPMETA_PHOTOS = "/vol1/@appmeta/trim.photos"
 TARGET_GLOBS = [
     BASE + "/*-tpk",
     "/vol1/@appcenter/DDNS-GO",
@@ -90,6 +91,43 @@ def fix_appshare():
     except OSError:
         pass
 
+def has_postgres_traverse(path, uid):
+    """Check whether path already has a POSIX ACL named-user execute entry for postgres."""
+    try:
+        raw = os.getxattr(path, "system.posix_acl_access")
+    except OSError:
+        return False
+    if len(raw) < 4:
+        return False
+    found_user = False
+    mask_x = False
+    for i in range(4, len(raw) - 7, 8):
+        tag, perm, eid = struct.unpack_from("<HHI", raw, i)
+        if tag == 0x02 and eid == uid and (perm & 0x01):
+            found_user = True
+        elif tag == 0x10 and (perm & 0x01):
+            mask_x = True
+    return found_user and mask_x
+
+def fix_appmeta_photos():
+    """fnOS photos AI/vector DB needs postgres to traverse @appmeta/trim.photos."""
+    try:
+        os.stat(APPMETA_PHOTOS)
+        uid = pwd.getpwnam("postgres").pw_uid
+    except (OSError, KeyError):
+        return
+    if has_postgres_traverse(APPMETA_PHOTOS, uid):
+        return
+    try:
+        r = subprocess.run(
+            ["setfacl", "-m", "u:postgres:--x", APPMETA_PHOTOS],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5,
+        )
+        if r.returncode == 0:
+            log(f"setfacl {APPMETA_PHOTOS} u:postgres:--x")
+    except Exception as e:
+        log(f"setfacl {APPMETA_PHOTOS} failed: {e}")
+
 def fix_tree(path):
     dirs = []
     stack = [path]
@@ -129,6 +167,7 @@ def fix_tree(path):
 def maintenance():
     fix_base()
     fix_appshare()
+    fix_appmeta_photos()
     for p in list(watched):
         if not os.path.isdir(p):
             watched.pop(p, None)

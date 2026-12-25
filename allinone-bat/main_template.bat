@@ -6,7 +6,8 @@ echo ============================================================
 echo   K40 飞牛 fnOS 综合修复设置
 echo   适用：使用前面 K40 飞牛通用刷机包刷入的系统
 echo   包含：电源键/自动熄屏、CPU/GPU/内存显示、进程/服务列表、UPS 电池策略与 USB 直供、右侧电量状态栏
-echo         控制台固定 logo/IP 与滚动日志、应用中心安装包权限修复（DDNS-GO/浏览器）
+echo         控制台固定 logo/IP 与滚动日志、应用中心/相册权限守护、FN Connect/基带自愈
+echo         zram 压缩 swap、中国广电 46015/cbnet APN、Chromium 浏览器
 echo ============================================================
 echo.
 
@@ -97,6 +98,16 @@ call :upload "k40-appcenter-permfix" "k40-appcenter-permfix"
 if errorlevel 1 goto upload_failed
 call :upload "k40-appcenter-permfix.service" "k40-appcenter-permfix.service"
 if errorlevel 1 goto upload_failed
+call :upload "k40-zram-init.sh" "k40-zram-init.sh"
+if errorlevel 1 goto upload_failed
+call :upload "k40-zram.service" "k40-zram.service"
+if errorlevel 1 goto upload_failed
+call :upload "k40-apn-setup.sh" "k40-apn-setup.sh"
+if errorlevel 1 goto upload_failed
+call :upload "k40-data" "k40-data"
+if errorlevel 1 goto upload_failed
+call :upload "k40-cell-watch" "k40-cell-watch"
+if errorlevel 1 goto upload_failed
 call :upload "20-k40-shared-tmp.conf" "20-k40-shared-tmp.conf"
 if errorlevel 1 goto upload_failed
 call :upload "k40-fn-identity-fix.py" "k40-fn-identity-fix.py"
@@ -122,10 +133,13 @@ echo   2. 设备信息：CPU/GPU 型号、架构与核心数、内存规格与�
 echo   3. 资源管理：进程与服务列表正常显示
 echo   4. UPS：充电上下限；可选 USB 直供（达到充电上限后保持电池几乎不充不放）；低电量百分比触发通知，2 分钟后自动关机；右侧状态栏显示电量/UPS规则/供电
 echo   5. 控制台固定显示：顶部始终保留 fnOS logo/登录 IP/Web UI，系统日志只在下方滚动
-echo   6. 应用中心权限修复：自动修复 *-tpk 安装包、DDNS-GO 与 /vol1/@appshare 权限，避免安装报 permission denied / 执行脚本出错
+echo   6. 应用中心/相册权限修复：自动修复 *-tpk 安装包、DDNS-GO、/vol1/@appshare 与相册 appmeta postgres ACL，避免安装报 permission denied / 执行脚本出错
 echo   7. FN Connect 修复：nginx PrivateTmp=false 解决 Ngx 100000101；同步修复唯一 device_id/machine_id，避免重复设备导致账号解绑/401
 echo   8. 基带自愈：5G 注册卡死时 30 秒内强制回落 LTE 并恢复联网，减少 FN 远程断线时间
-echo   9. 旧文件已自动备份，相关服务已设置为开机自启
+echo   9. 广电 APN：新增 Broadnet（46015/cbnet），移动/联通/电信/广电四网自动识别
+echo   10. zram：启用 /dev/zram0 zstd 压缩 swap（内存 50%，上限 4 GiB）
+echo   11. Chromium：自动预装浏览器；证书签发默认 Let's Encrypt 正式环境
+echo   12. 旧文件已自动备份，相关服务已设置为开机自启
 echo   注意：若后续升级 fnOS 大版本，重新运行本 BAT 即可恢复补丁
 echo ============================================================
 goto cleanup_ok

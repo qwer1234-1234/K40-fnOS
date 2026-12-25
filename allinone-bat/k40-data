@@ -1,0 +1,212 @@
+#!/bin/bash
+# K40 移动数据（数据上网）开关持久化 v2
+# 语义：只记住“数据上网”开/关，无线电保持开启（信号、注册、来电不受影响）
+# 快照判据（按优先级）：
+#   1) 有 gsm 连接处于 activated                    -> on
+#   2) WWAN 无线电被关                              -> off
+#   3) 当前运营商 profile 的 autoconnect=no         -> off（用户在系统网络设置里关掉）
+#   4) 180 秒内出现过 reason 'user-requested' 的蜂窝断开，且现在没连上 -> off
+#   5) 其余（信号瞬断、重连中、无卡）保持原记录
+# 用法: k40-data {status|get|snapshot|apply|on|off|why}
+STATE_DIR=/var/lib/k40
+STATE="$STATE_DIR/mobile-data"
+SEEN="$STATE_DIR/last-seen"
+INTERNAL=/run/k40-data.internal
+LOG=/var/log/k40-data.log
+PROFILES="Telecom Unicom Mobile Broadnet"
+
+mkdir -p "$STATE_DIR"
+log(){ echo "$(date '+%F %T') $*" >> "$LOG"; }
+
+radio(){ nmcli -t -f WWAN radio 2>/dev/null | head -1; }
+mstate(){ mmcli -m any 2>/dev/null | sed -n 's/.*state: *//p' | head -1; }
+opid(){ mmcli -m any 2>/dev/null | sed -n 's/.*operator id: *//p' | head -1; }
+gsm_active(){ nmcli -t -f TYPE,STATE con show --active 2>/dev/null | grep -q '^gsm:activated'; }
+
+profile_for(){
+  case "$1" in
+    46011|46012|46003) echo Telecom ;;                    # 中国电信
+    46001|46006|46009) echo Unicom ;;                     # 中国联通
+    46000|46002|46004|46007|46008) echo Mobile ;;         # 中国移动
+    46015) echo Broadnet ;;                               # 中国广电
+    *) echo "" ;;
+  esac
+}
+
+exists(){ nmcli -g connection.id con show "$1" >/dev/null 2>&1; }
+con_apn(){ nmcli -g gsm.apn con show "$1" 2>/dev/null | tr 'A-Z' 'a-z'; }
+
+# 当前该用哪个 APN profile：先按运营商 ID，其次按 modem 上报的 initial bearer APN 对 APN，
+# 最后（只剩一个 profile 时）才用它。三者都没有就返回空，由调用方兜底。
+cur_profile(){
+  local p cand="" apn
+  p=$(profile_for "$(opid)")
+  if [ -n "$p" ] && exists "$p"; then echo "$p"; return; fi
+  apn=$(mmcli -m any 2>/dev/null | sed -n 's/.*initial bearer apn: *//p' | head -1 | tr 'A-Z' 'a-z')
+  if [ -n "$apn" ]; then
+    for p in $PROFILES; do
+      [ -n "$(con_apn "$p")" ] && [ "$(con_apn "$p")" = "$apn" ] && { echo "$p"; return; }
+    done
+  fi
+  for p in $PROFILES; do
+    if exists "$p"; then
+      [ -n "$cand" ] && { echo ""; return; }   # 多个 profile 时不猜
+      cand="$p"
+    fi
+  done
+  echo "$cand"
+}
+
+# 只让指定 profile 自动连接，其余关掉（避免 NM 用错 APN 拨号）
+only_autoconn(){
+  local want="$1" p
+  for p in $PROFILES; do
+    exists "$p" || continue
+    if [ "$p" = "$want" ]; then
+      nmcli con mod "$p" connection.autoconnect yes >/dev/null 2>&1
+    else
+      nmcli con mod "$p" connection.autoconnect no >/dev/null 2>&1
+    fi
+  done
+}
+
+autoconn(){ nmcli -g connection.autoconnect con show "$1" 2>/dev/null; }
+
+get(){ cat "$STATE" 2>/dev/null || echo on; }
+
+put(){
+  local v="$1"
+  [ "$v" = off ] || v=on
+  if [ "$(get)" != "$v" ]; then
+    echo "$v" > "$STATE"
+    log "数据上网状态记录为 $v"
+  fi
+}
+
+# 用户主动断开的痕迹：NM 1.5x 的日志是
+#   device (qrtrN): state change: activated -> deactivating (reason 'user-requested', ...)
+user_req_down(){
+  local now from line h
+  if [ -f "$INTERNAL" ] && [ $(( $(date +%s) - $(stat -c %Y "$INTERNAL") )) -lt 45 ]; then
+    return 1
+  fi
+  now=$(date +%s)
+  from=$(cat "$SEEN" 2>/dev/null || echo 0)
+  case "$from" in ''|*[!0-9]*) from=0 ;; esac
+  [ "$from" -le 0 ] && return 1
+  [ $(( now - from )) -gt 900 ] && return 1
+  line=$(journalctl -u NetworkManager --since "@$from" --no-pager 2>/dev/null \
+    | grep "reason 'user-requested'" \
+    | grep -E 'device \((qrtr|mhi|wwan)' | tail -1)
+  [ -z "$line" ] && return 1
+  h=$(printf '%s' "$line" | sha1sum | cut -c1-16)
+  [ "$h" = "$(cat "$SEEN.h" 2>/dev/null)" ] && return 1
+  echo "$h" > "$SEEN.h"
+  return 0
+}
+
+why(){
+  local r p a
+  r=$(radio); p=$(cur_profile); a=$(gsm_active && echo yes || echo no)
+  echo "记录=$(get) 无线电=${r:---} 运营商=$(opid) profile=${p:---} gsm已连=${a} profile自动连接=$( [ -n "$p" ] && autoconn ${p:-x} || echo -)"
+}
+
+snapshot(){
+  local r p
+  if gsm_active; then put on; date +%s > "$SEEN"; return 0; fi
+  r=$(radio)
+  if [ "$r" = "disabled" ]; then put off; date +%s > "$SEEN"; return 0; fi
+  p=$(cur_profile)
+  if [ -n "$p" ] && [ "$(autoconn "$p")" = "no" ]; then put off; date +%s > "$SEEN"; return 0; fi
+  if user_req_down; then put off; fi
+  # 基线只推进到本次检查的时刻，保证“用户主动断开”的窗口≈看护间隔
+  date +%s > "$SEEN"
+  return 0
+}
+
+apply(){
+  local v m p
+  v=$(get)
+  # 只记时间基线，不影响“用户主动断开”的判定窗口长度
+  date +%s > "$SEEN"
+  rm -f "$SEEN.h"
+  if [ "$(radio)" != "enabled" ]; then
+    for i in $(seq 1 12); do
+      mmcli -L 2>/dev/null | grep -q Modem && break
+      sleep 0.5
+    done
+    nmcli radio wwan on >/dev/null 2>&1
+    sleep 2
+  fi
+  m=$(mstate)
+  if [ "$m" = "disabled" ]; then
+    mmcli -m any --enable >/dev/null 2>&1
+    sleep 1
+  fi
+  # 3G 已基本退网：联通卡落 UMTS 会被 plmn-not-allowed 卡在 searching。
+  # 只在当前设置里还允许 3g 时才改一次，避免每次开机都强制重新注册。
+  case "$(mmcli -m any 2>/dev/null | sed -n 's/.*current: allowed: *//p' | head -1)" in
+    *3g*)
+      mmcli -m any --set-allowed-modes='2g|4g|5g' --set-preferred-mode=5g >/dev/null 2>&1 \
+        && log "基带模式限制为 2G/4G/5G（跳过已退网的 3G）"
+      ;;
+  esac
+  if [ "$v" = off ]; then
+    touch "$INTERNAL"
+    for p in $PROFILES; do
+      nmcli con mod "$p" connection.autoconnect no >/dev/null 2>&1
+      nmcli con down "$p" >/dev/null 2>&1
+    done
+    log "恢复：数据上网保持关闭（信号保留）"
+  else
+    p=$(cur_profile)
+    if [ -n "$p" ]; then
+      only_autoconn "$p"
+      gsm_active || nmcli con up "$p" >/dev/null 2>&1
+      log "恢复：数据上网保持开启（APN profile=$p）"
+    else
+      log "恢复：数据上网保持开启，但没认出运营商 profile，全部放开交给 NM 选"
+      for p in $PROFILES; do nmcli con mod "$p" connection.autoconnect yes >/dev/null 2>&1; done
+    fi
+  fi
+}
+
+status(){
+  local v r m a
+  v=$(get); r=$(radio); m=$(mstate)
+  if gsm_active; then a="已联网"; else a="未联网"; fi
+  echo "数据上网记录: $v | WWAN 开关: ${r:---} | 基带: ${m:---} | 链路: $a"
+}
+
+case "$1" in
+  get) get ;;
+  why) why ;;
+  profile) cur_profile ;;
+  snapshot) snapshot ;;
+  apply) apply ;;
+  status) status ;;
+  on)
+    put on
+    nmcli radio wwan on >/dev/null 2>&1
+    [ "$(mstate)" = "disabled" ] && mmcli -m any --enable >/dev/null 2>&1
+    p=$(cur_profile)
+    if [ -n "$p" ]; then
+      only_autoconn "$p"
+      nmcli con up "$p" >/dev/null 2>&1
+      log "手动开启数据上网（APN profile=$p）"
+    else
+      log "手动开启数据上网，但没认出运营商 profile，全部放开交给 NM 选"
+      for p in $PROFILES; do nmcli con mod "$p" connection.autoconnect yes >/dev/null 2>&1; done
+    fi
+    ;;
+  off)
+    put off
+    touch "$INTERNAL"
+    for p in $PROFILES; do
+      nmcli con mod "$p" connection.autoconnect no >/dev/null 2>&1
+      nmcli con down "$p" >/dev/null 2>&1
+    done
+    log "手动关闭数据上网（信号保留）"
+    ;;
+  *) echo "用法: k40-data {status|why|get|snapshot|apply|on|off}"; exit 2 ;;
+esac

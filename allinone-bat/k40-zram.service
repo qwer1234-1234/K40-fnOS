@@ -1,0 +1,13 @@
+[Unit]
+Description=K40 zram compressed swap initialization
+ConditionPathExists=/dev/zram0
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/k40-zram-init.sh
+TimeoutStartSec=20
+
+[Install]
+WantedBy=multi-user.target

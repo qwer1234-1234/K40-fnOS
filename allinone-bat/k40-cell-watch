@@ -1,0 +1,131 @@
+#!/bin/bash
+# k40-cell-watch: 蜂窝链路看护 + 多运营商自动切换 + raw-ip 残留清理 + ModemManager 看护
+# 注意：开机后 MM_GRACE 秒内不碰 ModemManager——SDX55 从 ESOC 上电到拿到 QMI 要 ~25s，
+# MM 把 Modem 对象导出到 DBus 还要再 ~30s，这段窗口里 mmcli 看不到 modem 是正常的，
+# 早年间在这里重启 MM 会把正在进行的枚举打断，反而把"出信号"推迟三分钟。
+LOG=/var/log/k40-cell-watch.log
+log(){ echo "$(date '+%F %T') $*" >> "$LOG"; }
+
+START_TS=$(date +%s)
+MM_GRACE=${MM_GRACE:-240}     # 启动后多久开始看护 MM
+mm_miss=0; mm_last=0
+
+cleanup(){
+  if ip -4 addr show dev mhi_hwip0 2>/dev/null | grep -q "inet "; then
+    ip -4 addr flush dev mhi_hwip0 2>/dev/null && log "flush mhi_hwip0 上的裸 IPv4"
+  fi
+  if ip -o link show mhi_swip0 2>/dev/null | grep -q "state UP"; then
+    ip link set mhi_swip0 down 2>/dev/null && log "mhi_swip0 设为 down"
+  fi
+}
+
+state(){ mmcli -m any 2>/dev/null | sed -n "s/.*state: *//p" | head -1; }
+opid(){ mmcli -m any 2>/dev/null | sed -n "s/.*operator id: *//p" | head -1; }
+mux(){ ip -o link show 2>/dev/null | grep -o "qmapmux[0-9.]*" | head -1; }
+mux4(){ ip -4 -o addr show dev "$1" 2>/dev/null | grep -o "inet [0-9.]*/[0-9]*" | head -1; }
+modem_present(){ [ -n "$(mmcli -L 2>/dev/null | grep -o '/Modem/[0-9]*' | head -1)" ]; }
+
+profile_for(){
+  case "$1" in
+    46011|46012|46003) echo Telecom ;;
+    46001|46006|46009) echo Unicom ;;
+    46000|46002|46004|46007|46008) echo Mobile ;;
+  46015) echo Broadnet ;;
+    *) echo "" ;;
+  esac
+}
+
+exists(){ nmcli -g connection.id con show "$1" >/dev/null 2>&1; }
+
+# 该用哪个 APN profile：优先问 k40-data（内置 运营商ID + initial bearer APN 双判据），
+# 它答不出来时退回到本脚本自己的简化映射，避免看护逻辑拖垮拨号。
+resolve_want(){
+  local p q
+  p=$(k40-data profile 2>/dev/null)
+  if [ -z "$p" ]; then
+    q=$(profile_for "$(opid)")
+    if [ -n "$q" ] && exists "$q"; then p="$q"; fi
+  fi
+  echo "$p"
+}
+
+sync_autoconnect(){
+  local want="$1" p cur
+  [ -z "$want" ] && return 0
+  for p in Telecom Unicom Mobile Broadnet; do
+    exists "$p" || continue
+    cur=$(nmcli -g connection.autoconnect con show "$p" 2>/dev/null)
+    if [ "$p" = "$want" ] && [ "$cur" != "yes" ]; then
+      nmcli con mod "$p" connection.autoconnect yes >/dev/null 2>&1 && log "autoconnect yes -> $p"
+    elif [ "$p" != "$want" ] && [ "$cur" != "no" ]; then
+      nmcli con mod "$p" connection.autoconnect no >/dev/null 2>&1 && log "autoconnect no -> $p"
+    fi
+  done
+}
+
+recover(){
+  local m want="$1"
+  [ -z "$want" ] && return 0
+  m=$(mux)
+  if [ -z "$m" ]; then
+    log "无 qmapmux 链路，拉起 $want"
+    timeout 90 nmcli con up "$want" >>"$LOG" 2>&1
+  else
+    log "链路 $m 无 IPv4，重建 $want"
+    touch /run/k40-data.internal
+    timeout 60 nmcli con down "$want" >>"$LOG" 2>&1
+    sleep 3
+    ip link del "$m" 2>/dev/null && log "清掉残留链路 $m"
+    timeout 90 nmcli con up "$want" >>"$LOG" 2>&1
+  fi
+}
+
+last=0; lastop=""
+log "看护启动（前 ${MM_GRACE}s 不干预 ModemManager 枚举）"
+while true; do
+  cleanup
+
+  # ModemManager 看护：只在"已经过了启动宽限期、MHI 通道在、连续多轮看不到 modem"时重启
+  if [ $(( $(date +%s) - START_TS )) -ge "$MM_GRACE" ] \
+     && [ -e /sys/bus/mhi/devices/mhi1_QMI ] \
+     && nmcli -t -f WWAN radio 2>/dev/null | grep -qx enabled; then
+    if modem_present; then
+      mm_miss=0
+    else
+      mm_miss=$((mm_miss+1))
+    fi
+    if [ "$mm_miss" -ge 4 ] && [ $(( $(date +%s) - mm_last )) -ge 300 ]; then
+      log "连续 ${mm_miss} 轮看不到 modem，重启 ModemManager"
+      systemctl restart ModemManager
+      mm_last=$(date +%s); mm_miss=0
+      sleep 20
+      k40-data apply >>"$LOG" 2>&1
+      continue
+    fi
+  fi
+
+  # 记录移动数据开关状态；若是用户关掉的，就不要把它拉起来
+  k40-data snapshot >/dev/null 2>&1
+  if [ "$(k40-data get 2>/dev/null)" = "off" ]; then
+    sleep 20
+    continue
+  fi
+  s=$(state); op=$(opid); want=$(resolve_want)
+  if [ -n "$op" ] && [ "$op" != "$lastop" ]; then
+    lastop="$op"
+    log "运营商变化：operator id=$op profile=${want:-未知}"
+  fi
+  if [ -n "$want" ]; then
+    sync_autoconnect "$want"
+    if [ "$s" = "registered" ] || [ "$s" = "connected" ]; then
+      need=0; m=$(mux)
+      [ -z "$m" ] && need=1
+      [ -n "$m" ] && [ -z "$(mux4 "$m")" ] && need=1
+      if [ "$need" = "1" ] && [ $(( $(date +%s) - last )) -ge 60 ]; then
+        recover "$want"
+        last=$(date +%s)
+      fi
+    fi
+  fi
+  sleep 20
+done

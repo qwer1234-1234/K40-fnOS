@@ -23,6 +23,8 @@ names = [
     "index-D1auxRov.js", "k40-console-header", "k40-console-header.service",
     "10-k40-header.conf", "k40-appcenter-permfix",
     "k40-appcenter-permfix.service",
+    "k40-zram-init.sh", "k40-zram.service",
+    "k40-apn-setup.sh", "k40-data", "k40-cell-watch",
     "20-k40-shared-tmp.conf",
     "k40-fn-identity-fix.py",
     "10-k40-fast-recover.conf",
@@ -70,4 +72,11 @@ assert 'call :upload "k40-appcenter-permfix.service"' in text
 assert 'call :upload "20-k40-shared-tmp.conf"' in text
 assert 'call :upload "k40-fn-identity-fix.py"' in text
 assert 'call :upload "10-k40-fast-recover.conf"' in text
+assert 'call :upload "k40-zram-init.sh"' in text
+assert 'call :upload "k40-apn-setup.sh"' in text
+assert "Broadnet" in (ROOT / "k40-apn-setup.sh").read_text(encoding="utf-8")
+assert "46015" in (ROOT / "k40-data").read_text(encoding="utf-8")
+assert "trim.photos" in (ROOT / "k40-appcenter-permfix").read_text(encoding="utf-8")
+assert "zstd" in (ROOT / "k40-zram-init.sh").read_text(encoding="utf-8")
+assert "chromium" in install
 print("OK: all checks passed (" + str(len(names)) + " sections)")
