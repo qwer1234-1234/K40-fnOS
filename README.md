@@ -88,8 +88,12 @@ copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.
 | 控制台固定标题 | 物理屏幕顶部始终固定显示 fnOS logo、主机名、登录 IP 与 Web UI 地址，系统日志只在下方滚动，不再刷掉登录信息 |
 | 应用中心权限修复 | 自动修复 `/vol1/appcenter-downloads/*-tpk` 等安装包目录缺失的可执行权限，解决安装 DDNS-GO 等应用时报 `permission denied` / “执行脚本出错且原因未知” |
 | 应用中心共享目录权限 | 同步修复 `/vol1/@appshare` 与 `/vol1/@appshare/fnosBrowser` 权限，解决 Chrome 浏览器（fygo-browser）安装时提示“无法创建浏览器数据或下载目录” |
+| 相册 appmeta 权限守护 | 自动检查并补齐 `/vol1/@appmeta/trim.photos` 的 `postgres` 用户 `--x` ACL，避免相册数据库/识图任务因权限不足失败 |
 | FN Connect 修复 | 给 `trim_nginx` 增加 `PrivateTmp=false` drop-in，修复 `Ngx status: 100000101` / `FN Gateway Issue 100000101`；同步校验/生成唯一的 `/etc/device_id` 与 `/usr/trim/etc/machine_id`，避免云端判定重复设备下发 `Got Account Unbind` 及 `401 Access token invalid` |
 | 基带 5G 快速自愈 | 将 5G 注册卡死后强制回落 LTE 的阈值由 120 秒缩短为 30 秒，避免基带卡死导致约 2 分钟整机断网和 FN 远程掉线 |
+| 四网 APN | 自动配置 Telecom（ctnet）、Unicom（3gnet）、Mobile（cmnet）、Broadnet（广电 46015 / cbnet）四个 NetworkManager profile，`k40-data` / `k40-cell-watch` 按运营商码自动匹配 |
+| zram 压缩 swap | 启用 `/dev/zram0` + zstd 压缩 swap，默认内存 50%、上限 4 GiB、优先级 100，开机自启 |
+| Chromium 与证书环境 | 自动安装 Chromium 浏览器；当前 fnOS 固件证书签发后端默认使用 Let's Encrypt 正式环境，无 staging 测试环境开关 |
 
 ### 控制台固定标题说明
 
@@ -102,6 +106,7 @@ copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.
 
 - 安装 `/usr/local/bin/k40-appcenter-permfix` 与 `k40-appcenter-permfix.service`（开机自启）。
 - 通过 inotify + 周期扫描监控 `/vol1/appcenter-downloads/*-tpk`、`@appcenter/@appdata/@appmeta` 下的 DDNS-GO 目录，以及 `/vol1/@appshare`、`/vol1/@appshare/fnosBrowser`；目录缺少 `x` 位时自动补为 `755`，并为 `server/ddns-go-*` 补可执行位。
+- 同步检查 `/vol1/@appmeta/trim.photos` 的 POSIX ACL：缺失 `user:postgres:--x` 时自动补回，避免相册上传/人脸识别等数据库访问失败。
 - 仅在权限不足时修改属性位，不改变文件所有者，不修改用户数据；适用于应用中心安装 `run-as: package` 类应用（DDNS-GO、fygo-browser 等）失败的情况。
 - 查看状态与日志：`systemctl status k40-appcenter-permfix.service`、`journalctl -u k40-appcenter-permfix -n 50`。
 
@@ -152,6 +157,8 @@ copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.
 │   ├── k40-powerkey / k40-ups-policy / server.py
 │   ├── k40-console-header / k40-console-header.service / 10-k40-header.conf
 │   ├── k40-appcenter-permfix / k40-appcenter-permfix.service
+│   ├── k40-zram-init.sh / k40-zram.service     # /dev/zram0 + zstd 压缩 swap
+│   ├── k40-apn-setup.sh / k40-data / k40-cell-watch  # 四网 APN（含广电 46015/cbnet）
 │   ├── 20-k40-shared-tmp.conf              # nginx PrivateTmp=false（FN Connect 网关修复）
 │   ├── k40-fn-identity-fix.py              # device_id / machine_id 唯一化（幂等）
 │   ├── 10-k40-fast-recover.conf            # 基带 5G 掉网 30 秒自愈阈值

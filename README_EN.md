@@ -88,8 +88,12 @@ See [Flashing guide](docs/FLASHING_EN.md) for details.
 | Fixed console header | Keeps fnOS logo, hostname, login IP and Web UI address pinned at the top of tty1 while kernel/system logs scroll below |
 | App-center permission fixer | Automatically restores missing execute bits on `/vol1/appcenter-downloads/*-tpk` and DDNS-GO directories, fixing `permission denied` / “script failed for unknown reason” when installing DDNS-GO and similar apps |
 | App-center shared directory permissions | Also repairs `/vol1/@appshare` and `/vol1/@appshare/fnosBrowser`, fixing the Chrome/fygo-browser error “cannot create browser data or download directory” |
+| Photos appmeta ACL guard | Ensures `/vol1/@appmeta/trim.photos` keeps `user:postgres:--x` ACL so Photos database/recognition jobs do not fail with permission errors |
 | FN Connect fix | Adds a `trim_nginx` drop-in with `PrivateTmp=false` to fix `Ngx status: 100000101` / `FN Gateway Issue 100000101`; generates/synchronizes a unique `/etc/device_id` and `/usr/trim/etc/machine_id` to avoid `Got Account Unbind` and `401 Access token invalid` caused by duplicate image IDs |
 | Cellular 5G fast self-heal | Shortens the forced LTE fallback threshold from 120 s to 30 s when 5G registration gets stuck, reducing the ~2-minute outage that drops FN remote access |
+| Four-carrier APN | Configures Telecom (`ctnet`), Unicom (`3gnet`), Mobile (`cmnet`) and Broadnet (China Broadnet 46015 / `cbnet`) NetworkManager profiles, with automatic matching in `k40-data` / `k40-cell-watch` |
+| zram swap | Enables `/dev/zram0` + zstd compressed swap (50% RAM, capped at 4 GiB, priority 100) at boot |
+| Chromium & certificate environment | Installs Chromium automatically; the current fnOS certificate backend defaults to Let's Encrypt production (no staging toggle) |
 
 ### Fixed console header details
 
