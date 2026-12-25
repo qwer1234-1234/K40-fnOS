@@ -183,7 +183,8 @@ K40 作为 NAS 运行时，物理屏幕（tty1）会不断输出内核与 system
 - `/usr/local/bin/k40-console-header`：Python 守护脚本，读取 `/etc/issue` 解析 logo、OS version、Hostname、IPv4 与 Web UI 端口，在 tty1 顶部固定绘制标题；
 - `/etc/systemd/system/k40-console-header.service`：由 systemd 管理、开机自启，`Before=getty@tty1.service`；
 - `/etc/systemd/system/getty@tty1.service.d/10-k40-header.conf`：为 getty 增加 `Wants/After=k40-console-header.service`，并设置 `TTYReset=no`、`TTYVHangup=no`、`TTYVTDisallocate=no`；
-- 安装脚本会在现有 `getty@tty1.service.d/override.conf` 的 `agetty` 命令中补充 `-i`（已存在则跳过），防止 getty 启动时清屏；修改前会备份到 `/var/backups/k40-allinone/<时间戳>/`。
+- 安装脚本会在现有 `getty@tty1.service.d/override.conf` 的 `agetty` 命令中补充 `-i`（已存在则跳过），防止 getty 启动时清屏；修改前会备份到 `/var/backups/k40-allinone/<时间戳>/`；
+- 同时停止并屏蔽 `adsprpcd_audiopd.service`：该服务仅用于音频保护域，在本机会反复启动失败并每 5 秒输出 4 条 FastRPC `No session available` 日志，屏蔽后日志刷屏停止，不影响 CDSP/QNN。
 
 ### 3. 显示与刷新行为
 
@@ -221,6 +222,7 @@ fork/exec /vol1/appcenter-downloads/DDNS-GO-6.18.3-tpk/cmd/install_init: permiss
   - `/vol1/@appcenter/DDNS-GO`、`/vol1/@appdata/DDNS-GO`、`/vol1/@appmeta/DDNS-GO`；
   - `/vol1/@appshare` 与 `/vol1/@appshare/fnosBrowser`（修复 Chrome/fygo-browser 安装时报“无法创建浏览器数据或下载目录”）；
   - `/vol1/@appmeta/trim.photos` 的 POSIX ACL（缺失 `user:postgres:--x` 时自动补回，避免相册数据库/识图任务权限不足）；
+  - `/vol1/1000/Photos` 的相册文件属主（上传/手机备份若生成 `root:root 644` 文件，自动改为 `admin:Users 644`，修复回收站永久删除报 `recycleBin Delete error: Does not exist or no permission`）；
 - 对缺少执行位的目录自动 `chmod | 0o111`（如 `644 → 755`）；对 `server/ddns-go-*` 可执行文件补执行位；确保 `/vol1/appcenter-downloads` 至少具备 other 执行位（`711/751`）；
 - 采用事件驱动（inotify 事件唤醒）加 1 秒周期兜底扫描，新建目录/解压文件后可快速修复，空闲时占用 CPU 很低；
 - `/etc/systemd/system/k40-appcenter-permfix.service`：开机自启，异常自动重启。
@@ -236,7 +238,7 @@ journalctl -u k40-appcenter-permfix -n 50 --no-pager
 
 ### 4. 注意事项
 
-- 该修复只补充目录/可执行文件缺少的权限位，不改变所有者，不修改用户数据；
+- 该修复只补充目录/可执行文件缺少的权限位；相册文件属主异常时仅把 `/vol1/1000/Photos` 下 `root` 属主文件修正为 `admin:Users`，不修改其他用户数据；
 - 默认路径基于存储池位于 `/vol1`；如果你的存储池挂载在其他路径，需要修改脚本中的 `BASE` 与 `TARGET_GLOBS`；
 - 权限修复只适用于“缺少 x 位导致无法进入/执行”的情况；若遇到 SELinux、只读挂载或磁盘满等其他错误，请查看 `journalctl` 和应用中心日志。
 - `fygo-browser` 等应用还会把浏览器数据/下载目录放在 `/vol1/@appshare/fnosBrowser`；`trimacl` 可能把该目录重置为缺少执行位，脚本会同步恢复，不需要手动 `chmod`。
@@ -339,7 +341,7 @@ mmcli -m any | grep -E 'state:|access tech|signal quality'
 ## 十一、zram 压缩 swap、四网 APN、Chromium 与证书环境
 
 - **zram**：K40 内核已内建 `CONFIG_ZRAM=y` 与 zstd 压缩；安装脚本写入 `/usr/local/bin/k40-zram-init.sh` 和 `/etc/systemd/system/k40-zram.service`，按内存 50%（512 MiB～4 GiB）初始化 `/dev/zram0` 并 `swapon -p 100`。
-- **四网 APN**：安装 `/usr/local/bin/k40-apn-setup.sh`、`k40-data`、`k40-cell-watch`，自动创建/修正 Telecom（ctnet）、Unicom（3gnet）、Mobile（cmnet）、Broadnet（广电 46015 / cbnet）四个 profile；`k40-data` 根据 MCC/MNC 自动选择对应 profile。
+- **四网 APN**：安装 `/usr/local/bin/k40-apn-setup.sh`、`k40-data`、`k40-cell-watch`，自动创建/修正 Telecom（ctnet）、Unicom（3gnet）、Mobile（cmnet）、Broadnet（广电 46015 / cbnet）四个 profile；`k40-data` 根据 MCC/MNC 自动选择对应 profile；`k40-mobile` Web 页面的 APN 配置下拉同样包含全部四家（含中国广电 Broadnet）。
 - **Chromium**：安装流程检测 `chromium`，缺失时通过 `apt-get install -y chromium` 安装，桌面出现 Chrome 浏览器图标。
 - **证书环境**：fnOS 1.2.1011 的证书签发后端由 `/usr/trim/bin/trim-connect/trim-connect` 处理，二进制中仅包含 Let's Encrypt 正式目录 `https://acme-v02.api.letsencrypt.org/directory`，不包含 `acme-staging-v02`；前端也无“测试环境”开关或 staging 请求字段。因此当前版本默认即正式环境，无需修改固件。
 
@@ -366,7 +368,7 @@ mmcli -m any | grep -E 'state:|access tech|signal quality'
 | `/etc/systemd/system/k40-console-header.service` | 控制台标题服务 |
 | `/etc/systemd/system/getty@tty1.service.d/10-k40-header.conf` | getty tty1 附加配置 |
 | `/etc/systemd/system/getty@tty1.service.d/override.conf` | getty tty1 原配置（自动补充 `agetty -i`） |
-| `/usr/local/bin/k40-appcenter-permfix` | 应用中心权限修复守护脚本（含 `/vol1/@appshare/fnosBrowser`） |
+| `/usr/local/bin/k40-appcenter-permfix` | 应用中心权限与相册文件所有者修复守护脚本（含 `/vol1/@appshare/fnosBrowser`、`/vol1/1000/Photos`） |
 | `/etc/systemd/system/k40-appcenter-permfix.service` | 应用中心权限修复服务 |
 | `/etc/systemd/system/trim_nginx.service.d/20-k40-shared-tmp.conf` | nginx `PrivateTmp=false`（FN Connect 网关修复） |
 | `/usr/trim/etc/machine_id` | 由当前 `/etc/device_id` 派生；脚本仅在缺失或与 device_id 不一致时修复 |
