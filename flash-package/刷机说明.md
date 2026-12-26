@@ -60,6 +60,7 @@
 ### 0. V2.2.0 主要变化
 
 - **实机快照制作**：基于当前 K40 运行中的 fnOS 系统完整提取，保留 V2.1.0 之后新增的 K40 控制面板快捷开关、短信模块限制提示、温度保护/充电上限策略、NUT UPS、自动 SMB 共享、配置备份/恢复等全部 K40 适配内容。
+- **V2.2.0 重新打包修订（2026-12-26，版本号保持 V2.2.0）**：补回 QNN MobileNetV2 图像分类运行文件（`/opt/qnn/mobilenet/{qnn_classify.py,libmobilenet_v2.so,imagenet_classes.txt}`，不含 `dog.jpg` 等测试数据），修复全新刷入后 `k40-qnn-classify.service` 因缺少脚本反复失败的问题；同时修复 `k40-backup` 在 `admin` 用户下 `list/status` 静默为空的问题（备份目录 `root:Users 0750`，归档仍为 `0600 root`，无权限时明确提示使用 `sudo`）。个人数据清理范围不变，所有清理只在电脑提取副本上进行，手机系统分区未被修改。
 - **彻底清除个人数据**（只在电脑提取副本上清理，手机未被修改）：
   - WiFi 配置与密码、移动网络/APN 个人修改、NetworkManager 连接记录、DNS/主机名中的个人 IP；
   - 飞牛账号/远程访问/FN Connect 域名与 SSL 证书、trim 授权文件（`trim.lic`）、旧 device_id/machine_id 备份、旧 SSH 主机密钥；
@@ -94,7 +95,7 @@
   - 基带 5G 掉网 30 秒快速自愈；
   - zram 压缩 swap；Chromium 浏览器与 Let's Encrypt 正式证书环境。
 - **AI 加速组件**：
-  - `/opt/qnn`：Qualcomm QNN/Hexagon CDSP 运行时、人脸识别/分类模型、CLIP 图文向量模型与服务脚本；
+  - `/opt/qnn`：Qualcomm QNN/Hexagon CDSP 运行时、人脸识别模型、CLIP 图文向量模型与服务脚本；MobileNetV2-12 8-bit 图像分类运行文件（`qnn_classify.py`、`libmobilenet_v2.so`、`imagenet_classes.txt`）已包含，测试图片与输出残留不打包；
   - `k40-qnn-face`、`k40-qnn-classify`、`k40-clip`、`qcom-stats-provider` 等 systemd 服务；
   - 系统设置/相册 AI 加速接入补丁、`qcom_stats/CDSP` 用户态采样、NPU 占用拖尾修复、相册模型 20GB 空间限制移除。
 - **隐私清理**：

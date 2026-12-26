@@ -6,10 +6,10 @@
 
 | 文件 | 大小（bytes） | SHA256 |
 |---|---:|---|
-| `K40-fnOS-V2.2.0-flashpkg.zip.001` | 1,992,294,400 | `c28cfcb5a89aaa6cfac9e2dd29ec8ec59360917c4685a8bf99843295228d4712` |
-| `K40-fnOS-V2.2.0-flashpkg.zip.002` | 895,453,695 | `ad093d379638947e96c337ff5b812b2bf912a7bfa0f1acb3a71c834c6a78e43a` |
-| 合并后 `K40-fnOS-V2.2.0-flashpkg.zip` | 2,887,748,095 | `01aaed5e91700af7feec48056df88f016b283e9877c87e4f6f1b694d224ec68a` |
-| `payload/fnos-rootfs.tar.gz`（V2.2.0 包内） | 2,810,513,846 | `6d5430c44bba494cc1438e2765babfd52a4d20f36deb70264d70dd9da0b86796` |
+| `K40-fnOS-V2.2.0-flashpkg.zip.001` | 1,992,294,400 | `2c83d05409774ffc8f78a16cb947d8fd795000140c4c38c14f50a3522f8dcb8d` |
+| `K40-fnOS-V2.2.0-flashpkg.zip.002` | 898,290,510 | `dd62181fd2b9cb58933ca638f2aab04f3f1c774de8d49453a57b8e8af5a539ac` |
+| 合并后 `K40-fnOS-V2.2.0-flashpkg.zip` | 2,890,584,910 | `54af8f0a16ea9e721192cf4f25e3aa139e5b6d7b7828dbaaeca03f333cbbe927` |
+| `payload/fnos-rootfs.tar.gz`（V2.2.0 包内） | 2,813,349,865 | `04a361e0742c3f07fbc45fe275f8a9f0cc334b35e5c41f3e2ae1925e0eb8b88c` |
 | `payload/boot-fnos-generic.img` | 67,584,000 | `705fda597e9abc85effc098e73844e71d3d2cfa71ed7bfed34f3926784aa8123` |
 
 合并命令（Windows CMD）：
@@ -19,6 +19,8 @@ copy /b K40-fnOS-V2.2.0-flashpkg.zip.001 + K40-fnOS-V2.2.0-flashpkg.zip.002 K40-
 ```
 
 V2.2.0 基于当前 K40 实机 fnOS 提取并彻底清除个人数据，内置 V2.1.0 全部修复与 QNN/AI 组件，并新增 K40 控制面板、NUT UPS、温控保护、USB/OTG 模式管理、自动 SMB、配置备份/恢复与升级守护。刷机后无需运行 BAT。详见 [V2.2.0 发布说明](V2.2.0-RELEASE.md)。
+
+> 重新打包修订（2026-12-26，版本号保持 V2.2.0）：补回 QNN MobileNetV2 分类运行文件并修复 `k40-qnn-classify.service`；修复 `k40-backup` 在 `admin` 下的列表/权限提示。以上表校验值为准。
 
 ## V2.1.0（旧版，Release / tag / 附件保持不变）
 
