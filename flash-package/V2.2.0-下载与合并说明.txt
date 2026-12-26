@@ -1,0 +1,13 @@
+Redmi K40 / alioth 飞牛 fnOS V2.2.0 通用刷机包（分卷压缩包说明）
+
+1. 本目录是已解压好的完整刷机包，可直接运行 `安装飞牛.bat`（或 `安装飞牛.ps1`）。
+2. 如果下载的是 GitHub Release 分卷：
+   - K40-fnOS-V2.2.0-flashpkg.zip.001
+   - K40-fnOS-V2.2.0-flashpkg.zip.002
+   请把两个分卷放在同一目录，然后任选一种方式合并/解压：
+   - Windows CMD：copy /b K40-fnOS-V2.2.0-flashpkg.zip.001 + K40-fnOS-V2.2.0-flashpkg.zip.002 K40-fnOS-V2.2.0-flashpkg.zip
+   - 或直接使用 7-Zip / WinRAR 打开 .001 分卷并解压。
+3. 校验：SHA256SUMS.txt 同时列出合并后的 zip、两个分卷和 payload 关键文件的 SHA256。
+   Windows 可用 `certutil -hashfile 文件名 SHA256` 计算；Linux/WSL 可用 `sha256sum 文件名`。
+4. 刷机前请阅读 `刷机说明.md`；需要 TWRP 中已存在 ext4 的 `fnos_root` 分区，且 `fnos_vol` 不会被本包修改。
+5. 本包为通用 fnos_root 布局，不能直接刷回当前实机 `sda36[/var/lib/fnos/rootfs]`（PARTLABEL=linux / kupfer_root）布局。

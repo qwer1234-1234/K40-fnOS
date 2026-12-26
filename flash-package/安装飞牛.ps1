@@ -1,5 +1,5 @@
 ﻿# -*- coding: utf-8 -*-
-# Redmi K40 (alioth) fnOS V2.1.0 installer - Option 1 (no partitioning / no formatting)
+# Redmi K40 (alioth) fnOS V2.2.0 installer - Option 1 (no partitioning / no formatting)
 # Restores rootfs onto a pre-created ext4 partition PARTLABEL=fnos_root,
 # writes generic fnOS boot image to chosen A/B slot, leaves fnos_vol untouched.
 $ErrorActionPreference = 'Stop'
@@ -40,7 +40,7 @@ function Parse-KeyValues([string]$text) {
 }
 
 Write-Host "============================================================" -ForegroundColor Cyan
-Write-Host " Redmi K40 (alioth) fnOS V2.1.0 完整刷机包（方案 1：不自动分区、不格式化）" -ForegroundColor Cyan
+Write-Host " Redmi K40 (alioth) fnOS V2.2.0 完整刷机包（方案 1：不自动分区、不格式化）" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host ""
 Write-Host "本脚本只做三件事："
@@ -194,7 +194,7 @@ try {
 } catch {}
 Write-Host "  备份已保存：$bdir"
 
-Write-Host "`n[6/7] 恢复 fnOS rootfs（约 3.3GB，通过 USB 流式传输，请勿断开数据线）..."
+Write-Host "`n[6/7] 恢复 fnOS rootfs（约 2.8GB，通过 USB 流式传输，请勿断开数据线）..."
 Write-Host "  先推送启动镜像到手机 /tmp ..."
 $r = Invoke-Adb @('push', $BootImage, '/tmp/k40-boot-fnos.img')
 if ($r.Code -ne 0) { Fail "推送 boot 镜像失败：$($r.Out)" }

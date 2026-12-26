@@ -1,6 +1,7 @@
 # Redmi K40 (alioth) fnOS Generic Flash Package
 
 > Supported devices: Redmi K40 / K40 5G / POCO F3 / Mi 11X (codename **alioth**, Snapdragon 870)
+> Version: **V2.2.0** — based on the current K40's running fnOS extracted and privacy-cleaned on a PC copy; all patches, QNN/AI components and the new control-panel services are built in, **no BAT run required after flashing**.
 > Method: **Option 1** — restore the fnOS rootfs and write boot only. **No automatic partitioning, no formatting, `fnos_vol` untouched.**
 > Default login: `admin` / `admin1234567891011` — change it immediately.
 > Web UI: `http://<phone-ip>:5666` or `http://<phone-ip>:5667`
@@ -34,7 +35,7 @@ Notes:
 4. Choose slot **A** or **B** and enter the same slot again to confirm.
 5. Type uppercase **`YES`** to start.
 6. The installer backs up the target slot boot image to `backup\<timestamp>\boot_A.before.img` or `boot_B.before.img` and saves partition information.
-7. About 2.1 GiB of `payload\fnos-rootfs.tar.gz` is streamed over USB into `fnos_root`; after success, `payload\boot-fnos-generic.img` is written to `boot_a` or `boot_b`.
+7. About 2.8 GiB of `payload\fnos-rootfs.tar.gz` is streamed over USB into `fnos_root`; after success, `payload\boot-fnos-generic.img` is written to `boot_a` or `boot_b`.
 8. Reboot the phone.
 
 > Do not unplug USB while rootfs is streaming. If rootfs restore fails, boot is not touched. If boot writing fails, restore `boot_X.before.img` from the backup.
@@ -45,7 +46,7 @@ Notes:
 
 - **Slot A**: normal power-on usually boots fnOS. If it still enters Android, check the active slot.
 - **Slot B**: normal power-on may not load slot B. Power off, then hold **Volume Up + Power** to boot fnOS through Recovery. Use the same combo if it stops at fastboot.
-- First boot takes roughly 30 seconds to a few minutes. The system generates SSH host keys and initializes modem data from the **phone's own partitions**.
+- First boot takes roughly 30 seconds to a few minutes. It generates a unique `device_id`/`machine_id`, SSH host keys and initializes modem data from the **phone's own partitions**; it also enables zram, power/UPS, thermal guard, control-panel services, console header, four-carrier APNs, app-center permission guards and QNN/AI services.
 - In fnOS Web UI, create a storage pool using the `fnos_vol` disk/partition. Once the pool exists, `k40-assemble-md.service` assembles the md array by `PARTLABEL=fnos_vol`.
 
 ---
@@ -60,15 +61,17 @@ Notes:
 - Keeps a USB NCM/ACM rescue shell.
 - Includes tested Venus V4L2 video codec, Adreno 650/GMU, ath11k Wi-Fi, Bluetooth, audio/touch, fast charging, SDX55M modem, fnOS lockless md bitmap compatibility and Photos permission fixes.
 
-### Rootfs `payload/fnos-rootfs.tar.gz`
+### Rootfs `payload/fnos-rootfs.tar.gz` (about 2.8 GB gzip / 7.0 GB extracted)
 
-Privacy-cleaned generic fnOS rootfs snapshot (no `/vol1` user files, logs or build backups):
+Privacy-cleaned fnOS system snapshot from the current K40 (no `/vol1` personal files, photos or app data), with all patches built in:
 
 - `/lib/modules/7.2.2-alioth/`: complete kernel modules (venus, md-mod, MHI/ESOC/rmtfs/qcom, Wi-Fi/Bluetooth/GPU/audio, etc.).
 - `/lib/firmware/`: Adreno 650, all SDX55M firmware images, ath11k/QCA6390, Bluetooth/audio/DSP firmware.
-- Services for cellular, MHI, USB networking, SSH, GPU transcoding, Photos permissions, timezone and boot optimizations.
-- Removed: original **Wi-Fi profiles/passwords, SSH authorized_keys, SSH host keys, old machine-id, NetworkManager state, IMEI/EFS/modem backups, Photos DB, logs and caches**.
-- CPU/GPU/RAM display, UPS charge limits/direct supply, sidebar battery card and resource-manager fix are installed by the companion BAT.
+- Built-in services: cellular/5G self-heal, MHI, USB networking, SSH, GPU transcoding, Photos permissions, timezone, boot optimizations.
+- Built-in V2.1.0 patches: power key, CPU/GPU/RAM display, UPS charge limits/direct supply, console header, app-center permission and Photos ACL guards, FN Connect fix + unique device ID, four-carrier APNs, zram swap, Chromium, QNN/AI face pipeline.
+- New in V2.2.0: K40 Control Panel with quick toggles and confirmations, NUT UPS (`qcom-battery`) registration, UPS policy with ±2% hold, low-battery shutdown and power-restore recovery hooks, weighted multi-sensor thermal guard, USB Type-C network/OTG manager with rollback and boot restore, default 20% brightness and 1–100% control, mobile network/traffic/SMS panel with SMS limitation notice, unified external-storage permissions and automatic SMB shares, config backup/restore (7 auto backups + 3 pre-restore snapshots) and fnOS upgrade guard, systemd watchdog (`/dev/watchdog0`, 30 s) and abnormal reboot log.
+- Cleaned: original Wi-Fi profiles/passwords, NetworkManager state, DDNS-GO/fygo-browser/Xunlei, FN Connect certificates/domains, trim license, SSH host keys, old device/machine IDs, Photos/media/PostgreSQL data, personal Samba shares, K40 panel backup records and SMS/traffic/thermal/UPS state, QNN experiment libraries and test samples, logs/caches. Generic defaults remain (brightness 20%, charge 70–80%, thermal policy, auto SMB, mobile guard with empty Webhook).
+- On first boot, identity files, SSH keys and `/var/lib/rmtfs` are regenerated from the local device.
 
 ### Installer tools
 

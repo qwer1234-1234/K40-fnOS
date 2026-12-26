@@ -2,6 +2,8 @@
 
 This document describes the underlying flash-package support and everything installed by `K40-fnOS-allinone-fixes.bat`, including file locations and caveats.
 
+> **New in V2.2.0 (vs. V2.1.0)**: unified K40 Control Panel, NUT UPS fix with charging ±2% hold policy, weighted multi-sensor thermal guard, USB Type-C network/OTG mode manager (status check, rollback, boot restore), screen and 1–100% brightness control (default 20%), mobile network / traffic / SMS limitation notice, unified external-storage permissions and automatic SMB, backup/restore (7 auto backups + 3 pre-restore snapshots) and fnOS upgrade guard, systemd watchdog, abnormal reboot log, power-restore service recovery, and real-device snapshot privacy cleanup. See [V2.2.0 release notes](V2.2.0-RELEASE.md) for details.
+
 ---
 
 ## 1. Base System & Linux Support
