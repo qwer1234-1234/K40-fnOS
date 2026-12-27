@@ -5,6 +5,7 @@
 An unofficial community port of **fnOS (Feiniu NAS OS)** for **Redmi K40 / K40 5G / POCO F3 / Mi 11X (codename alioth, Snapdragon 870)**. This repository contains:
 
 - **V2.3.2 full flash package (latest)**: freshly extracted from the current K40's fnOS and fully privacy-cleaned, with every V2.2.0 patch and QNN/AI component plus the K40 touch desktop with volume-key boot gate, Linux #44 charger fix, NUT debounce/median filtering, and new control-panel AI/monitor/scheduler/notification pages with hardened action-token auth — **no BAT run required after flashing**
+- **V2.3.2 optional desktop terminal patch (v1.0)**: adds a Terminal app to the V2.3.2 touch desktop (local root Bash, history/Tab/interrupt, multi-line Python 3/Bash, copy/paste, virtual-keyboard avoidance); install and rollback need no reflash or phone reboot
 - **V2.2.0 / V2.1.0 / V1.0.0 legacy releases**: release pages, tags and assets kept unchanged
 - Privacy-cleaning and first-boot initialization scripts (unique device ID, SSH host keys, local modem data)
 - Detailed Chinese/English flashing, features, limitations and FAQ documentation
@@ -23,6 +24,7 @@ An unofficial community port of **fnOS (Feiniu NAS OS)** for **Redmi K40 / K40 5
 | Document | Contents |
 |---|---|
 | [V2.3.2 release notes (Chinese)](docs/V2.3.2-RELEASE.md) | **Cumulative changes since V2.2.0**, download files and checksums |
+| [Desktop terminal patch v1.0](docs/PATCH-TERMINAL_EN.md) / [中文](docs/PATCH-TERMINAL.md) | **Optional V2.3.2 patch**: adds a Terminal app to the touch desktop, with install, verify and rollback instructions |
 | [V2.2.0 release notes (Chinese)](docs/V2.2.0-RELEASE.md) | Historical: changes vs. V2.1.0 |
 | [Flashing guide](docs/FLASHING_EN.md) / [中文](docs/FLASHING.md) | Partition preparation, TWRP steps, slot A/B boot, rollback |
 | [Features & patches](docs/FEATURES_EN.md) / [中文](docs/FEATURES.md) | Power key, CPU/GPU/RAM display, process list fix, UPS charging/direct supply, sidebar, fixed console header, app-center permission fixer, FN Connect fix, cellular fast recovery |
@@ -43,6 +45,8 @@ Prebuilt binaries are attached to **Releases**:
 |---|---|
 | `K40-fnOS-V2.3.2-flashpkg.zip.001` + `.002` | V2.3.2 complete flash package (split because of GitHub's 2 GiB limit) |
 | `SHA256SUMS.txt` | V2.3.2 release checksums |
+| `K40-fnOS-V2.3.2-terminal-patch-v1.0.zip` | **Optional patch**: Terminal app for the V2.3.2 touch desktop (no reflash or reboot, one-command rollback) |
+| `K40-fnOS-V2.3.2-terminal-patch-v1.0.zip.sha256` | Optional patch SHA256 checksum file |
 
 **Join the split V2.3.2 package on Windows CMD:**
 
@@ -52,7 +56,7 @@ copy /b K40-fnOS-V2.3.2-flashpkg.zip.001 + K40-fnOS-V2.3.2-flashpkg.zip.002 K40-
 
 Extract and run `K40-fnOS-V2.3.2-刷机包\安装飞牛.bat`. First boot initializes a unique device ID, SSH host keys and local modem data; no BAT is required. Desktop boot defaults to `combo`: the console stays on fnOS logo + IP, and while the screen is on press **Volume Up, Volume Up, Volume Down, Volume Down** to enter the touch desktop.
 
-See [V2.3.2 release notes](docs/V2.3.2-RELEASE.md) for the full changelog, limitations and checksums.
+See [V2.3.2 release notes](docs/V2.3.2-RELEASE.md) for the full changelog, limitations and checksums. For the optional desktop terminal patch, see [Desktop terminal patch](docs/PATCH-TERMINAL_EN.md).
 
 ### V2.2.0 (legacy — release page, tag and assets unchanged)
 

@@ -11,6 +11,8 @@
 | 合并后 `K40-fnOS-V2.3.2-flashpkg.zip` | 2,892,479,485 | `0d07cb6f7557a68e4447301d3a86475072740c85d0b1091c6aa4f12f76a0c52b` |
 | `payload/fnos-rootfs.tar.gz`（V2.3.2 包内） | 2,815,176,455 | `563dbc8079b4006e9166db933debaf791af022396a42546c07d78f7dd84fef44` |
 | `payload/boot-fnos-generic.img`（V2.3.2 包内，#44 内核） | 67,649,536 | `feee0cb9fef6300fb47a8ce7bfeab28e278809ff9a41a944a73befcd42e2cca4` |
+| `K40-fnOS-V2.3.2-terminal-patch-v1.0.zip`（可选补丁） | 178,479 | `cbd7018984643569907ad18987964a279ff0d2c8564e9c28c91193efd0a48abf` |
+| `K40-fnOS-V2.3.2-terminal-patch-v1.0.zip.sha256`（可选补丁校验文件） | 106 | `57e3295ac86391d0b28baaeb3b05fa56bbb46f8962c0696646094ead475006cb` |
 
 合并命令（Windows CMD）：
 
@@ -19,6 +21,8 @@ copy /b K40-fnOS-V2.3.2-flashpkg.zip.001 + K40-fnOS-V2.3.2-flashpkg.zip.002 K40-
 ```
 
 V2.3.2 基于当前 K40 实机 fnOS 重新打包并彻底清除个人数据，内置 V2.2.0 全部能力，并新增 K40 触屏桌面与音量键启动门控、Linux 7.2.2-alioth #44（PM8150B FCC 用户上限修复）、NUT 去抖/中值滤波、电源键 DRM DPMS 熄屏、控制面板 AI 加速/系统监控/定时任务/通知中心与操作令牌鉴权等；刷机后无需运行 BAT。详见 [V2.3.2 发布说明](V2.3.2-RELEASE.md)。
+
+V2.3.2 Release 另含可选补丁 `K40-fnOS-V2.3.2-terminal-patch-v1.0.zip`（桌面终端 v1.0，不包含在刷机包内）：安装、校验与回滚见 [桌面终端补丁文档](PATCH-TERMINAL.md)。
 
 ## V2.2.0（旧版，Release / tag / 附件保持不变）
 

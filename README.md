@@ -5,6 +5,7 @@
 将 **飞牛 fnOS** 移植到 **Redmi K40 / K40 5G / POCO F3 / Mi 11X（代号 alioth，骁龙 870）** 的非官方社区项目。仓库包含：
 
 - **V2.3.2 完整刷机包（最新）**：基于当前 K40 实机 fnOS 重新提取并彻底清除个人数据，内置 V2.2.0 全部修复与 QNN AI 组件，并新增 K40 触屏桌面与音量键启动门控、Linux #44 充电修复、NUT 去抖/中值滤波、控制面板 AI/监控/定时任务/通知中心与安全加固，刷机后**无需再运行 BAT**
+- **V2.3.2 可选桌面终端补丁（v1.0）**：为 V2.3.2 触屏桌面追加“终端”应用（本地 root Bash、历史/Tab/中断、多行 Python 3/Bash、复制粘贴、虚拟键盘避让），安装/回滚均不重刷、不重启手机
 - **V2.2.0 / V2.1.0 / V1.0.0 旧版刷机包**：Release、tag 与附件原样保留
 - 隐私清理与首次开机自初始化脚本（唯一设备 ID、SSH 主机密钥、本机 modem 数据）
 - 详细的中英文刷机、功能、限制与 FAQ 文档
@@ -23,6 +24,7 @@
 | 文档 | 内容 |
 |---|---|
 | [V2.3.2 发布说明](docs/V2.3.2-RELEASE.md) | **自 V2.2.0 以来的累计更新**、下载文件与校验值 |
+| [桌面终端补丁 v1.0](docs/PATCH-TERMINAL.md) / [English](docs/PATCH-TERMINAL_EN.md) | **V2.3.2 可选补丁**：为触屏桌面增加“终端”应用，含安装、校验、回滚说明 |
 | [V2.2.0 发布说明](docs/V2.2.0-RELEASE.md) | 历史版本：相对 V2.1.0 的更新内容 |
 | [刷机说明](docs/FLASHING.md) / [English](docs/FLASHING_EN.md) | 分区准备、TWRP 刷机步骤、A/B 槽启动、回退 |
 | [功能与补丁说明](docs/FEATURES.md) / [English](docs/FEATURES_EN.md) | 电源键、CPU/GPU/内存显示、进程修复、UPS 充电与直供、右侧状态栏、控制台固定标题、应用中心权限修复、FN Connect 修复、基带快速自愈 |
@@ -43,6 +45,8 @@
 |---|---|
 | `K40-fnOS-V2.3.2-flashpkg.zip.001` + `.002` | V2.3.2 完整刷机包（> 2 GiB，按 GitHub 限制拆分） |
 | `SHA256SUMS.txt` | V2.3.2 发布文件校验值 |
+| `K40-fnOS-V2.3.2-terminal-patch-v1.0.zip` | **可选补丁**：为 V2.3.2 触屏桌面增加“终端”应用（不重刷、不重启手机，可一键回滚） |
+| `K40-fnOS-V2.3.2-terminal-patch-v1.0.zip.sha256` | 可选补丁 SHA256 校验文件 |
 
 **合并拆分包（Windows CMD）：**
 
@@ -52,7 +56,7 @@ copy /b K40-fnOS-V2.3.2-flashpkg.zip.001 + K40-fnOS-V2.3.2-flashpkg.zip.002 K40-
 
 合并后解压，双击 `K40-fnOS-V2.3.2-刷机包\安装飞牛.bat` 即可；首次开机自动完成唯一设备 ID、SSH 主机密钥、本机 modem 数据初始化，**不需要再运行 BAT**。默认启动模式为桌面 `combo`：开机停在 fnOS logo + IP 界面，亮屏时按 **音量上、音量上、音量下、音量下** 进入触屏桌面。
 
-详细更新内容、已知限制与校验值见 [V2.3.2 发布说明](docs/V2.3.2-RELEASE.md)。
+详细更新内容、已知限制与校验值见 [V2.3.2 发布说明](docs/V2.3.2-RELEASE.md)。可选桌面终端补丁的下载、校验、安装与回滚步骤见 [桌面终端补丁文档](docs/PATCH-TERMINAL.md)。
 
 ### V2.2.0（旧版，Release / tag / 附件原样保留）
 
