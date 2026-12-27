@@ -2,7 +2,25 @@
 
 发布附件均为本仓库构建产物。下载后请核对 SHA256；合并后的 ZIP 与整体 ZIP 的 SHA256 一致。
 
-## V2.2.0（最新版本）
+## V2.3.2（最新版本）
+
+| 文件 | 大小（bytes） | SHA256 |
+|---|---:|---|
+| `K40-fnOS-V2.3.2-flashpkg.zip.001` | 1,992,294,400 | `7d94ab141e2408233d53a4f6cb9292b095e40cbafa509aed398ca9bc6f2617e9` |
+| `K40-fnOS-V2.3.2-flashpkg.zip.002` | 900,185,085 | `1d4f438319fcc0440df245089fde7e3511a5c6d172a5e20f2ce87f84929cac65` |
+| 合并后 `K40-fnOS-V2.3.2-flashpkg.zip` | 2,892,479,485 | `0d07cb6f7557a68e4447301d3a86475072740c85d0b1091c6aa4f12f76a0c52b` |
+| `payload/fnos-rootfs.tar.gz`（V2.3.2 包内） | 2,815,176,455 | `563dbc8079b4006e9166db933debaf791af022396a42546c07d78f7dd84fef44` |
+| `payload/boot-fnos-generic.img`（V2.3.2 包内，#44 内核） | 67,649,536 | `feee0cb9fef6300fb47a8ce7bfeab28e278809ff9a41a944a73befcd42e2cca4` |
+
+合并命令（Windows CMD）：
+
+```bat
+copy /b K40-fnOS-V2.3.2-flashpkg.zip.001 + K40-fnOS-V2.3.2-flashpkg.zip.002 K40-fnOS-V2.3.2-flashpkg.zip
+```
+
+V2.3.2 基于当前 K40 实机 fnOS 重新打包并彻底清除个人数据，内置 V2.2.0 全部能力，并新增 K40 触屏桌面与音量键启动门控、Linux 7.2.2-alioth #44（PM8150B FCC 用户上限修复）、NUT 去抖/中值滤波、电源键 DRM DPMS 熄屏、控制面板 AI 加速/系统监控/定时任务/通知中心与操作令牌鉴权等；刷机后无需运行 BAT。详见 [V2.3.2 发布说明](V2.3.2-RELEASE.md)。
+
+## V2.2.0（旧版，Release / tag / 附件保持不变）
 
 | 文件 | 大小（bytes） | SHA256 |
 |---|---:|---|

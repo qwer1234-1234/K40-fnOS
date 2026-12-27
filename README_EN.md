@@ -4,14 +4,14 @@
 
 An unofficial community port of **fnOS (Feiniu NAS OS)** for **Redmi K40 / K40 5G / POCO F3 / Mi 11X (codename alioth, Snapdragon 870)**. This repository contains:
 
-- **V2.2.0 full flash package (latest)**: based on the current K40's running fnOS rootfs, cleaned of personal data, with every V2.1.0 patch and QNN/AI component plus the K40 control panel, NUT UPS, thermal guard, USB/OTG mode manager, automatic SMB shares and config backup/restore — **no BAT run required after flashing**
-- **V2.1.0 / V1.0.0 legacy releases**: release pages, tags and assets kept unchanged
+- **V2.3.2 full flash package (latest)**: freshly extracted from the current K40's fnOS and fully privacy-cleaned, with every V2.2.0 patch and QNN/AI component plus the K40 touch desktop with volume-key boot gate, Linux #44 charger fix, NUT debounce/median filtering, and new control-panel AI/monitor/scheduler/notification pages with hardened action-token auth — **no BAT run required after flashing**
+- **V2.2.0 / V2.1.0 / V1.0.0 legacy releases**: release pages, tags and assets kept unchanged
 - Privacy-cleaning and first-boot initialization scripts (unique device ID, SSH host keys, local modem data)
 - Detailed Chinese/English flashing, features, limitations and FAQ documentation
 
-> **Latest release**: **V2.2.0** (2026-12-26) — adds power/UPS/thermal/USB-mode/control-panel/backup-restore features on top of V2.1.0 and thoroughly cleans the captured real-device snapshot. The V2.1.0 and V1.0.0 Releases and their assets remain untouched.
+> **Latest release**: **V2.3.2** (2026-12-27) — adds the K40 touch desktop with volume-key boot gate, Linux 7.2.2-alioth #44 fixing the PM8150B charger overriding the userspace FCC limit, NUT debounce/median filtering, DRM DPMS screen-off, and new control-panel AI/monitor/scheduler/notification pages with action-token auth on top of V2.2.0. The V2.2.0, V2.1.0 and V1.0.0 Releases and their assets remain untouched.
 >
-> **Status**: experimental community port, tested on fnOS 1.2.1011 / Linux 7.2.2-alioth #43. Flashing is at your own risk; back up first.
+> **Status**: experimental community port, tested on fnOS 1.2.1011 / Linux 7.2.2-alioth #44. Flashing is at your own risk; back up first.
 >
 > **Default login**: `admin` / `admin1234567891011` — change it immediately after first login.
 > **Web UI**: `http://<phone-ip>:5666` or `:5667`
@@ -22,7 +22,8 @@ An unofficial community port of **fnOS (Feiniu NAS OS)** for **Redmi K40 / K40 5
 
 | Document | Contents |
 |---|---|
-| [V2.2.0 release notes (Chinese)](docs/V2.2.0-RELEASE.md) | **Changes vs. V2.1.0**, download files and checksums |
+| [V2.3.2 release notes (Chinese)](docs/V2.3.2-RELEASE.md) | **Cumulative changes since V2.2.0**, download files and checksums |
+| [V2.2.0 release notes (Chinese)](docs/V2.2.0-RELEASE.md) | Historical: changes vs. V2.1.0 |
 | [Flashing guide](docs/FLASHING_EN.md) / [中文](docs/FLASHING.md) | Partition preparation, TWRP steps, slot A/B boot, rollback |
 | [Features & patches](docs/FEATURES_EN.md) / [中文](docs/FEATURES.md) | Power key, CPU/GPU/RAM display, process list fix, UPS charging/direct supply, sidebar, fixed console header, app-center permission fixer, FN Connect fix, cellular fast recovery |
 | [Limitations & notes](docs/LIMITATIONS_EN.md) / [中文](docs/LIMITATIONS.md) | Known limits, compatibility, privacy, power draw, upgrade notes |
@@ -36,22 +37,35 @@ An unofficial community port of **fnOS (Feiniu NAS OS)** for **Redmi K40 / K40 5
 
 Prebuilt binaries are attached to **Releases**:
 
-### V2.2.0 (latest — real-device rootfs snapshot, all patches, K40 control panel)
+### V2.3.2 (latest — real-device snapshot, touch desktop, #44 kernel, all patches)
 
 | Asset | Description |
 |---|---|
-| `K40-fnOS-V2.2.0-flashpkg.zip.001` + `.002` | V2.2.0 complete flash package (split because of GitHub's 2 GiB limit) |
-| `SHA256SUMS.txt` | V2.2.0 release checksums |
+| `K40-fnOS-V2.3.2-flashpkg.zip.001` + `.002` | V2.3.2 complete flash package (split because of GitHub's 2 GiB limit) |
+| `SHA256SUMS.txt` | V2.3.2 release checksums |
 
-**Join the split V2.2.0 package on Windows CMD:**
+**Join the split V2.3.2 package on Windows CMD:**
+
+```bat
+copy /b K40-fnOS-V2.3.2-flashpkg.zip.001 + K40-fnOS-V2.3.2-flashpkg.zip.002 K40-fnOS-V2.3.2-flashpkg.zip
+```
+
+Extract and run `K40-fnOS-V2.3.2-刷机包\安装飞牛.bat`. First boot initializes a unique device ID, SSH host keys and local modem data; no BAT is required. Desktop boot defaults to `combo`: the console stays on fnOS logo + IP, and while the screen is on press **Volume Up, Volume Up, Volume Down, Volume Down** to enter the touch desktop.
+
+See [V2.3.2 release notes](docs/V2.3.2-RELEASE.md) for the full changelog, limitations and checksums.
+
+### V2.2.0 (legacy — release page, tag and assets unchanged)
+
+| Asset | Description |
+|---|---|
+| `K40-fnOS-V2.2.0-flashpkg.zip.001` + `.002` | V2.2.0 complete flash package (all V2.2.0 patches, QNN/AI components and control panel built in) |
+| `SHA256SUMS.txt` | V2.2.0 release checksums |
 
 ```bat
 copy /b K40-fnOS-V2.2.0-flashpkg.zip.001 + K40-fnOS-V2.2.0-flashpkg.zip.002 K40-fnOS-V2.2.0-flashpkg.zip
 ```
 
-Extract and run `K40-fnOS-V2.2.0-刷机包\安装飞牛.bat`. First boot initializes a unique device ID, SSH host keys and local modem data; no BAT is required.
-
-See [V2.2.0 release notes](docs/V2.2.0-RELEASE.md) for the full changelog vs. V2.1.0, limitations and checksums.
+See [V2.2.0 release notes](docs/V2.2.0-RELEASE.md).
 
 ### V2.1.0 (legacy — release page, tag and assets unchanged)
 
@@ -88,7 +102,7 @@ copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.
 4. **Boot**: slot A normally boots fnOS. For slot B, power off and hold **Volume Up + Power** to boot through Recovery.
 5. **Log in**: open `http://<phone-ip>:5666`, log in with `admin` / `admin1234567891011`, change the password immediately, and connect your own Wi-Fi.
 6. **Create a storage pool**: use `fnos_vol` in fnOS Storage.
-7. **V2.2.0 / V2.1.0 users**: nothing else to install — every patch, AI service and the new control-panel services are preinstalled. V1.0.0 users (or after a major fnOS upgrade that overwrites patches) can run `K40-fnOS-allinone-fixes.bat` with the K40 LAN IP, username (`admin`) and password (V2.2.0 also includes `k40-fnos-guard` to verify/repair K40 adaptations after upgrades).
+7. **V2.3.2 / V2.2.0 / V2.1.0 users**: nothing else to install — every patch, AI service and new service is preinstalled. V2.3.2 defaults to the `combo` desktop boot gate: while the screen is on, press **Volume Up, Volume Up, Volume Down, Volume Down** to enter the touch desktop, or switch to auto/off in the K40 control panel or desktop settings. V1.0.0 users (or after a major fnOS upgrade that overwrites patches) can run `K40-fnOS-allinone-fixes.bat` with the K40 LAN IP, username (`admin`) and password (V2.3.2 includes `k40-fnos-guard` to verify/repair K40 adaptations after upgrades).
 
 See [Flashing guide](docs/FLASHING_EN.md) for details.
 
@@ -98,12 +112,23 @@ See [Flashing guide](docs/FLASHING_EN.md) for details.
 
 ### Flash package / Linux support
 
-- **Linux 7.2.2-alioth #43** kernel + generic initramfs: finds root by GPT `PARTLABEL=fnos_root`, no hard-coded device node.
+- **Linux 7.2.2-alioth #44** kernel + generic initramfs (#44 fixes the PM8150B charger overriding the userspace FCC limit): finds root by GPT `PARTLABEL=fnos_root`, no hard-coded device node.
 - **GPU**: Adreno 650/GMU firmware and Venus V4L2 hardware video encode/decode (`venus-core/dec/enc`).
 - **Wireless**: ath11k/QCA6390 Wi-Fi, Bluetooth firmware and drivers.
 - **Cellular**: SDX55M firmware, MHI/ESOC/rmtfs/mhi_wwan, ModemManager integration, 4G/5G self-healing scripts.
 - **Other**: audio/speakers, display/touch, battery/fast charging, USB networking, SSH, USB OTG, fnOS lockless md bitmap compatibility, Photos write-permission fix.
 - **Privacy cleaning**: no original Wi-Fi password, SSH keys, IMEI/EFS/calibration, Photos DB, logs or personal files. On first boot, `/var/lib/rmtfs` is populated from the **phone's own modem partitions**, and SSH host keys and machine-id are regenerated.
+
+### What's new in V2.3.2 (vs. V2.2.0)
+
+- **K40 touch desktop suite**: Weston + Chromium kiosk on tty1 runs the fnOS desktop and control center directly on the phone, with app grid, recents, four themes, desktop settings, toggleable home chips (local IP shown by default), built-in offline-pinyin 26-key CN/EN virtual keyboard, 3×3 pattern / 6-digit PIN lock screen, and a three-state boot gate `combo` (default; press **Volume Up, Volume Up, Volume Down, Volume Down** while the screen is on at the fnOS logo console) / `auto` / `off`, shared by desktop settings and the K40 control panel. A standalone desktop installer v1.1.1 is also provided separately.
+- **Power key and screen-off fix**: `k40-powerkey` uses DRM DPMS with backlight/`fb_blank` fallback and records `off_seq` screen-off events for desktop pre-locking; in desktop mode it releases DRM to Weston, controls only the backlight and disables its own auto screen-off.
+- **Linux #44 kernel and NUT/UPS stability**: fixes `qcom_pm8150b_charger` overriding the userspace FCC limit with 4A/1.8A at the 79%/80% battery boundary via an `fcc_user_limit` cap; `k40-nut-ups` adds 15-second charger-status debounce and 3-point median filtering to remove current pulses and `OL ↔ OL CHRG` flaps.
+- **Control panel additions and hardening**: new AI acceleration, system monitor/diagnostics export, scheduler (mobile data/Wi-Fi/screen/charge-window), and notification center (Webhook/SMTP email) pages; performance/eco modes only adjust CPU/GPU frequency caps; UPS rules sync bidirectionally with fnOS System Settings; all panel POST actions require the `X-K40-Action-Token`; K40 log rotation and `upowerd` log filtering.
+- **System fixes**: native `ssh.service` now owns port 22 (removing the conflicting `k40-ssh.service` that caused SSH resets / missing banners); `k40-smb-auto` / `k40-vol00-perms` process only USB paths and leave `/vol1` untouched; `k40-fnos-guard` auto-restores `www-patch` and nginx injections.
+- **Privacy cleanup**: PC-side copy removes DDNS-GO, fygo-browser, Xunlei, Photos/recycle-bin data, FN account/remote and domain certificates, personal Wi-Fi/DHCP/Samba state, old SSH keys, desktop Chromium profile/lock password, and all `k40-battery-audit-*` temporary monitor scripts, services and data.
+
+Full changelog, checksums and limitations: [V2.3.2 release notes](docs/V2.3.2-RELEASE.md).
 
 ### What's new in V2.2.0 (vs. V2.1.0)
 
@@ -118,11 +143,11 @@ See [Flashing guide](docs/FLASHING_EN.md) for details.
 - **Reliability**: enables `/dev/watchdog0` with systemd watchdog (`RuntimeWatchdogSec`/`RebootWatchdogSec` = 30 s); tracks clean-shutdown markers, abnormal reboot count, pstore and PMIC power-on reason; recovery hook restarts key services when power returns.
 - **Stronger privacy cleanup**: removes Wi-Fi/NetworkManager configs, DDNS-GO / fygo-browser / Xunlei and their users/UI, old FN Connect certificates/domains, trim license, SSH host keys, Photos/media/PostgreSQL data, personal Samba shares, K40 panel backup/SMS/traffic/thermal runtime data, QNN experiment libraries and test files; generic defaults remain and identity/keys are regenerated on first boot.
 
-Full changelog, checksums and limitations: [V2.2.0 release notes](docs/V2.2.0-RELEASE.md).
+Full changelog, checksums and limitations: [V2.3.2 release notes](docs/V2.3.2-RELEASE.md); historical V2.2.0 notes: [V2.2.0 release notes](docs/V2.2.0-RELEASE.md).
 
 ### 🔥 QNN / Hexagon CDSP AI Acceleration (introduced in V2.1.0)
 
-V2.1.0 wires the Snapdragon 870's **Hexagon 698 CDSP** into fnOS Photos' AI workflow: controlled by the system AI-acceleration toggle, called by the Photos AI manager, with automatic CPU fallback and real NPU usage in Resource Monitor. V2.2.0 keeps this pipeline and all components unchanged.
+V2.1.0 wires the Snapdragon 870's **Hexagon 698 CDSP** into fnOS Photos' AI workflow: controlled by the system AI-acceleration toggle, called by the Photos AI manager, with automatic CPU fallback and real NPU usage in Resource Monitor. V2.3.2 keeps this pipeline and all components unchanged.
 
 **Architecture & principle**
 
@@ -149,7 +174,7 @@ V2.1.0 wires the Snapdragon 870's **Hexagon 698 CDSP** into fnOS Photos' AI work
 
 See [V2.1.0 release notes](docs/V2.1.0-RELEASE.md) for full details, interfaces and verification.
 
-### All-in-one patches (built into V2.2.0 / V2.1.0; available as BAT for V1.0.0)
+### All-in-one patches (built into V2.3.2 / V2.2.0 / V2.1.0; available as BAT for V1.0.0)
 
 | Feature | Description |
 |---|---|
@@ -207,7 +232,7 @@ See [Features & patches](docs/FEATURES_EN.md).
 - Only for **alioth** (Redmi K40 / K40 5G / POCO F3 / Mi 11X).
 - Partitions must be created **manually**; `fnos_vol` is never formatted by the installer.
 - The default password is public in these docs — **change it immediately**.
-- fnOS major updates may overwrite frontend/service/`getty@tty1` configuration; **re-run the BAT** or use V2.2.0's `k40-fnos-guard` after upgrading. V2.2.0 / V2.1.0 packages already include all patches.
+- fnOS major updates may overwrite frontend/service/`getty@tty1` configuration; **re-run the BAT** or use V2.3.2's `k40-fnos-guard` after upgrading (it auto-restores `www-patch` and nginx injections). V2.3.2 / V2.2.0 / V2.1.0 packages already include all patches.
 - The app-center permission fixer watches the `/vol1` volume by default; adapt the paths in the script if your storage pool is mounted elsewhere.
 - For always-plugged NAS use, watch thermals and battery safety. Measured idle USB-input power was about 2.0–2.4 W in the test setup; this is not a guarantee.
 - Running the new BAT over an older version or a manually patched FN setup is safe: existing unique `device_id`/`machine_id` values are preserved, matching drop-ins do not restart nginx/cellular services, and every overwritten file is backed up first.

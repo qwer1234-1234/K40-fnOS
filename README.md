@@ -4,14 +4,14 @@
 
 将 **飞牛 fnOS** 移植到 **Redmi K40 / K40 5G / POCO F3 / Mi 11X（代号 alioth，骁龙 870）** 的非官方社区项目。仓库包含：
 
-- **V2.2.0 完整刷机包（最新）**：基于当前 K40 实机 fnOS 提取并彻底清除个人数据，内置 V2.1.0 全部修复与 QNN AI 组件，并新增 K40 控制面板、NUT UPS、温控保护、USB/OTG 管理、自动 SMB、配置备份恢复等，刷机后**无需再运行 BAT**
-- **V2.1.0 / V1.0.0 旧版刷机包**：Release、tag 与附件原样保留
+- **V2.3.2 完整刷机包（最新）**：基于当前 K40 实机 fnOS 重新提取并彻底清除个人数据，内置 V2.2.0 全部修复与 QNN AI 组件，并新增 K40 触屏桌面与音量键启动门控、Linux #44 充电修复、NUT 去抖/中值滤波、控制面板 AI/监控/定时任务/通知中心与安全加固，刷机后**无需再运行 BAT**
+- **V2.2.0 / V2.1.0 / V1.0.0 旧版刷机包**：Release、tag 与附件原样保留
 - 隐私清理与首次开机自初始化脚本（唯一设备 ID、SSH 主机密钥、本机 modem 数据）
 - 详细的中英文刷机、功能、限制与 FAQ 文档
 
-> **最新版本**：**V2.2.0**（2026-12-26）—— 在 V2.1.0 基础上补齐电源/UPS/温控/USB 模式/控制面板/备份恢复等功能，并彻底清理实机快照中的个人数据；V2.1.0 与 V1.0.0 Release 及文件保持不变。
+> **最新版本**：**V2.3.2**（2026-12-27）—— 在 V2.2.0 基础上新增 K40 触屏桌面与音量键启动门控、Linux #44 内核（修复 PM8150B 充电驱动覆盖用户态 FCC 限流）、NUT 去抖/中值滤波、电源键 DRM DPMS 熄屏、控制面板 AI 加速/系统监控/定时任务/通知中心与操作令牌鉴权等；V2.2.0、V2.1.0 与 V1.0.0 Release 及文件保持不变。
 >
-> **状态**：社区实验性移植，基于 fnOS 1.2.1011 / Linux 7.2.2-alioth #43 测试。刷机有风险，请先备份并自行承担风险。
+> **状态**：社区实验性移植，基于 fnOS 1.2.1011 / Linux 7.2.2-alioth #44 测试。刷机有风险，请先备份并自行承担风险。
 >
 > **默认登录**：`admin` / `admin1234567891011`（首次登录后请立即修改）
 > **Web 管理**：`http://<手机IP>:5666` 或 `http://<手机IP>:5667`
@@ -22,7 +22,8 @@
 
 | 文档 | 内容 |
 |---|---|
-| [V2.2.0 发布说明](docs/V2.2.0-RELEASE.md) | **相对 V2.1.0 的更新内容**、下载文件与校验值 |
+| [V2.3.2 发布说明](docs/V2.3.2-RELEASE.md) | **自 V2.2.0 以来的累计更新**、下载文件与校验值 |
+| [V2.2.0 发布说明](docs/V2.2.0-RELEASE.md) | 历史版本：相对 V2.1.0 的更新内容 |
 | [刷机说明](docs/FLASHING.md) / [English](docs/FLASHING_EN.md) | 分区准备、TWRP 刷机步骤、A/B 槽启动、回退 |
 | [功能与补丁说明](docs/FEATURES.md) / [English](docs/FEATURES_EN.md) | 电源键、CPU/GPU/内存显示、进程修复、UPS 充电与直供、右侧状态栏、控制台固定标题、应用中心权限修复、FN Connect 修复、基带快速自愈 |
 | [注意事项与限制](docs/LIMITATIONS.md) / [English](docs/LIMITATIONS_EN.md) | 已知限制、兼容性、隐私、功耗、升级注意事项 |
@@ -36,22 +37,37 @@
 
 构建好的二进制发布在 **Releases**：
 
-### V2.2.0（最新，实机快照清理 + 全部修复 + K40 控制面板）
+### V2.3.2（最新，实机快照清理 + 触屏桌面 + #44 内核 + 全部修复）
 
 | 文件 | 说明 |
 |---|---|
-| `K40-fnOS-V2.2.0-flashpkg.zip.001` + `.002` | V2.2.0 完整刷机包（> 2 GiB，按 GitHub 限制拆分） |
-| `SHA256SUMS.txt` | V2.2.0 发布文件校验值 |
+| `K40-fnOS-V2.3.2-flashpkg.zip.001` + `.002` | V2.3.2 完整刷机包（> 2 GiB，按 GitHub 限制拆分） |
+| `SHA256SUMS.txt` | V2.3.2 发布文件校验值 |
 
 **合并拆分包（Windows CMD）：**
+
+```bat
+copy /b K40-fnOS-V2.3.2-flashpkg.zip.001 + K40-fnOS-V2.3.2-flashpkg.zip.002 K40-fnOS-V2.3.2-flashpkg.zip
+```
+
+合并后解压，双击 `K40-fnOS-V2.3.2-刷机包\安装飞牛.bat` 即可；首次开机自动完成唯一设备 ID、SSH 主机密钥、本机 modem 数据初始化，**不需要再运行 BAT**。默认启动模式为桌面 `combo`：开机停在 fnOS logo + IP 界面，亮屏时按 **音量上、音量上、音量下、音量下** 进入触屏桌面。
+
+详细更新内容、已知限制与校验值见 [V2.3.2 发布说明](docs/V2.3.2-RELEASE.md)。
+
+### V2.2.0（旧版，Release / tag / 附件原样保留）
+
+| 文件 | 说明 |
+|---|---|
+| `K40-fnOS-V2.2.0-flashpkg.zip.001` + `.002` | V2.2.0 完整刷机包（已内置 V2.2.0 全部修复、QNN/AI 组件与控制面板） |
+| `SHA256SUMS.txt` | V2.2.0 发布文件校验值 |
+
+**合并 V2.2.0 拆分包（Windows CMD）：**
 
 ```bat
 copy /b K40-fnOS-V2.2.0-flashpkg.zip.001 + K40-fnOS-V2.2.0-flashpkg.zip.002 K40-fnOS-V2.2.0-flashpkg.zip
 ```
 
-合并后解压，双击 `K40-fnOS-V2.2.0-刷机包\安装飞牛.bat` 即可；首次开机自动完成唯一设备 ID、SSH 主机密钥、本机 modem 数据初始化，**不需要再运行 BAT**。
-
-详细更新内容、已知限制与校验值见 [V2.2.0 发布说明](docs/V2.2.0-RELEASE.md)。
+详见 [V2.2.0 发布说明](docs/V2.2.0-RELEASE.md)。
 
 ### V2.1.0（旧版，Release / tag / 附件原样保留）
 
@@ -92,7 +108,7 @@ copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.
 4. **启动**：A 槽通常正常开机进入 fnOS；B 槽关机后长按 **音量上 + 电源键** 走 Recovery 路径启动。
 5. **登录**：访问 `http://<手机IP>:5666`，使用默认账号 `admin` / `admin1234567891011` 登录，立即修改密码并连接自己的 WiFi。
 6. **创建存储池**：在 fnOS【存储空间】中用 `fnos_vol` 创建存储池。
-7. **V2.2.0 / V2.1.0 用户**：无需额外操作，全部修复、AI 组件与新增控制面板服务已在刷机包内预置。V1.0.0 用户（或升级 fnOS 后需要恢复补丁时）在 Windows 运行 `K40-fnOS-allinone-fixes.bat`，输入 K40 局域网 IP、用户名（默认 admin）和密码即可（V2.2.0 已内置 `k40-fnos-guard`，升级后可自动/手动校验并修复 K40 适配项）。
+7. **V2.3.2 / V2.2.0 / V2.1.0 用户**：无需额外操作，全部修复、AI 组件与新增服务已在刷机包内预置。V2.3.2 默认进入 `combo` 桌面启动门控：亮屏时按 **音量上、音量上、音量下、音量下** 进入触屏桌面，也可在 K40 控制面板或桌面设置中改为开机自动/关闭桌面。V1.0.0 用户（或升级 fnOS 后需要恢复补丁时）在 Windows 运行 `K40-fnOS-allinone-fixes.bat`，输入 K40 局域网 IP、用户名（默认 admin）和密码即可（V2.3.2 已内置 `k40-fnos-guard`，升级后可自动/手动校验并修复 K40 适配项）。
 
 详细步骤见 [刷机说明](docs/FLASHING.md)。
 
@@ -102,12 +118,23 @@ copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.
 
 ### 刷机包底层支持
 
-- **Linux 7.2.2-alioth #43** 内核 + 通用 initramfs：按 GPT `PARTLABEL=fnos_root` 查找根分区，不硬编码设备号。
+- **Linux 7.2.2-alioth #44** 内核 + 通用 initramfs（#44 修复 PM8150B 充电驱动覆盖用户态 FCC 限流）：按 GPT `PARTLABEL=fnos_root` 查找根分区，不硬编码设备号。
 - **GPU**：Adreno 650/GMU 固件、Venus V4L2 硬件编解码（`venus-core/dec/enc`）。
 - **无线**：ath11k/QCA6390 Wi-Fi、蓝牙固件与驱动。
 - **移动网络**：SDX55M 基带固件、MHI/ESOC/rmtfs/mhi_wwan、ModemManager 适配、5G/4G 自愈脚本。
 - **其他**：音频/功放、屏幕/触控、电池/快充、USB 网络、SSH、USB OTG、fnOS lockless md bitmap 兼容、相册写入权限修复。
 - **隐私清理**：不携带原机 WiFi 密码、SSH 密钥、IMEI/EFS/基带校准、相册数据库、日志或个人文件；首次开机自动用**本机** modem 分区生成 `/var/lib/rmtfs`，并重新生成 SSH 主机密钥和 machine-id。
+
+### V2.3.2 新增功能（相对 V2.2.0）
+
+- **K40 触屏桌面完整套件**：tty1 上 Weston + Chromium kiosk 直接运行 fnOS 桌面与控制中心，支持主屏应用、最近任务、4 套主题、桌面设置、可开关悬浮钮（默认显示本机 IP）、内置离线拼音 26 键中英文虚拟键盘、九宫图案/6 位密码锁屏；支持 `combo`（默认，fnOS logo 界面按 **音量上、音量上、音量下、音量下** 启动）/`auto`/`off` 三态启动门控，桌面设置与 K40 控制面板共用同一配置；另提供独立桌面安装包 v1.1.1。
+- **电源键与熄屏修复**：`k40-powerkey` 改用 DRM DPMS 正式熄屏并保留背光/`fb_blank` 降级，记录 `off_seq` 熄屏事件供桌面预锁；桌面模式下释放 DRM 给 Weston，仅控制背光并关闭自动熄屏。
+- **Linux #44 内核与 NUT/UPS 稳定性**：修复 `qcom_pm8150b_charger` 在 79%/80% 边界把 FCC 覆盖为 4A/1.8A 的问题，新增用户态 FCC 上限约束；`k40-nut-ups` 增加充电状态 15 秒去抖与 3 点中值滤波，消除高电流脉冲和 `OL ↔ OL CHRG` 抖动。
+- **控制面板新增与安全加固**：新增 AI 加速、系统监控/诊断导出、定时任务（移动数据/Wi-Fi/屏幕/充电时段）、通知中心（Webhook/SMTP 邮件）页面；性能/省电三档只调整 CPU/GPU 频率上限；UPS 规则与 fnOS 系统设置双向同步；全部面板 POST 操作补齐操作令牌校验；新增 K40 日志轮转与 `upowerd` 日志过滤。
+- **系统修复**：统一由原生 `ssh.service` 监听 22 端口，修复与 `k40-ssh.service` 冲突导致的 SSH reset/无 Banner；`k40-smb-auto`/`k40-vol00-perms` 仅处理 USB 路径，不影响 `/vol1`；`k40-fnos-guard` 自动恢复 `www-patch` 与 nginx 注入。
+- **隐私清理**：电脑副本中清除 DDNS-GO、fygo-browser、迅雷、相册/回收站、飞牛账号与远程、域名证书、个人 Wi-Fi/DHCP/Samba、旧 SSH 密钥、桌面 Chromium 配置/锁屏密码，以及全部 `k40-battery-audit-*` 临时监测脚本、服务和数据。
+
+完整更新说明、文件校验和限制见 [V2.3.2 发布说明](docs/V2.3.2-RELEASE.md)。
 
 ### V2.2.0 新增功能（相对 V2.1.0）
 
@@ -122,11 +149,11 @@ copy /b K40-fnOS-flashpkg.zip.001 + K40-fnOS-flashpkg.zip.002 K40-fnOS-flashpkg.
 - **可靠性**：启用 `/dev/watchdog0` + systemd 看门狗（runtime/reboot 30 秒）；记录干净关机标记、异常重启次数、pstore 与 PMIC 开机原因，面板可见；供电恢复钩子自动拉起关键服务。
 - **隐私清理增强**：清除 WiFi/NetworkManager 配置、DDNS-GO / fygo-browser / 迅雷及其用户与 UI、旧 FN Connect 证书/域名、trim 授权、SSH 主机密钥、相册/媒体/PostgreSQL、Samba 个人共享、K40 面板备份记录/短信/流量等运行状态、QNN 实验库与测试文件；保留通用默认策略，首次开机重新生成身份与密钥。
 
-完整更新说明、文件校验和限制见 [V2.2.0 发布说明](docs/V2.2.0-RELEASE.md)。
+完整更新说明、文件校验和限制见 [V2.3.2 发布说明](docs/V2.3.2-RELEASE.md)；V2.2.0 历史说明见 [V2.2.0 发布说明](docs/V2.2.0-RELEASE.md)。
 
 ### 🔥 QNN / Hexagon CDSP AI 加速（V2.1.0 起内置的核心亮点）
 
-V2.1.0 把骁龙 870 的 **Hexagon 698 CDSP** 接入了 fnOS 相册 AI 工作流：由系统设置中的 AI 加速开关控制，由相册 AI 管理器实际调用，失败自动回退 CPU，并能在资源管理器看到真实 NPU 占用。V2.2.0 原样保留该链路与组件。
+V2.1.0 把骁龙 870 的 **Hexagon 698 CDSP** 接入了 fnOS 相册 AI 工作流：由系统设置中的 AI 加速开关控制，由相册 AI 管理器实际调用，失败自动回退 CPU，并能在资源管理器看到真实 NPU 占用。V2.3.2 原样保留该链路与组件。
 
 **硬件与底层原理**
 
@@ -153,7 +180,7 @@ V2.1.0 把骁龙 870 的 **Hexagon 698 CDSP** 接入了 fnOS 相册 AI 工作流
 
 完整原理、接口、实测与验证见 [V2.1.0 发布说明](docs/V2.1.0-RELEASE.md)。
 
-### 全套修复（V2.2.0 / V2.1.0 已全部内置；V1.0.0 通过 BAT 安装）
+### 全套修复（V2.3.2 / V2.2.0 / V2.1.0 已全部内置；V1.0.0 通过 BAT 安装）
 
 | 功能 | 说明 |
 |---|---|
@@ -212,7 +239,7 @@ V2.1.0 把骁龙 870 的 **Hexagon 698 CDSP** 接入了 fnOS 相册 AI 工作流
 - 仅支持 **alioth**（Redmi K40 / K40 5G / POCO F3 / Mi 11X）；不要刷到其他机型。
 - 分区必须**手动准备**，安装脚本只检查并写入；`fnos_vol` 不会被格式化。
 - 默认密码公开写在文档中，**首次登录务必修改**。
-- fnOS 大版本升级可能覆盖前端/服务/`getty@tty1` 配置，升级后**重新运行 BAT** 或使用 V2.2.0 内置的 `k40-fnos-guard` 校验修复；V2.2.0 / V2.1.0 刷机包已内置全部补丁，无需运行 BAT。
+- fnOS 大版本升级可能覆盖前端/服务/`getty@tty1` 配置，升级后**重新运行 BAT** 或使用 V2.3.2 内置的 `k40-fnos-guard` 校验修复（可自动恢复 `www-patch` 与 nginx 注入）；V2.3.2 / V2.2.0 / V2.1.0 刷机包已内置全部补丁，无需运行 BAT。
 - 应用中心权限修复默认监控 `/vol1` 卷；如果存储池不在 `/vol1`，需自行调整脚本中的路径。
 - 手机长期插电当 NAS 时注意散热与电池安全；实测 USB 输入侧整机平均功耗约 2.0–2.4 W（测试环境，非保证值）。
 - 使用旧版本 BAT 或手动修过 FN 后，直接运行新版 BAT 不会产生冲突：已有唯一 `device_id`/`machine_id` 会保留，drop-in 文件内容一致时不会重启 nginx/基带服务；所有被覆盖文件都会先备份。

@@ -2,7 +2,9 @@
 
 本文说明刷机包底层做了什么，以及 `K40-fnOS-allinone-fixes.bat` 安装的全部功能、文件位置和注意事项。
 
-> **V2.2.0 新增（相对 V2.1.0）**：K40 统一控制面板、NUT UPS 修复与充电±2%策略、多传感器加权温控、USB Type-C 网卡/OTG 管理（检测/回滚/开机恢复）、屏幕与 1–100% 亮度接口（默认 20%）、移动网络/流量/短信限制提示、外接存储权限统一与自动 SMB、配置备份（7 份自动 + 3 份恢复前快照）与升级守护、systemd watchdog、异常重启记录、供电恢复服务自愈，以及实机快照隐私清理。完整说明见 [V2.2.0 发布说明](V2.2.0-RELEASE.md)。
+> **V2.3.2 新增（相对 V2.2.0）**：K40 触屏桌面完整套件与音量键启动门控、电源键 DRM DPMS 熄屏及桌面模式协作、Linux 7.2.2-alioth #44 修复 PM8150B 充电驱动覆盖用户态 FCC 限流、NUT 充电状态去抖与 3 点中值滤波、控制面板 AI 加速/系统监控/定时任务/通知中心/性能模式/UPS 规则同步、操作令牌鉴权、SSH 原生服务修复、SMB USB 路径过滤与 `www-patch` 自动恢复。完整说明见 [V2.3.2 发布说明](V2.3.2-RELEASE.md)。
+>
+> **V2.2.0 新增（相对 V2.1.0，历史）**：K40 统一控制面板、NUT UPS 修复与充电±2%策略、多传感器加权温控、USB Type-C 网卡/OTG 管理（检测/回滚/开机恢复）、屏幕与 1–100% 亮度接口（默认 20%）、移动网络/流量/短信限制提示、外接存储权限统一与自动 SMB、配置备份（7 份自动 + 3 份恢复前快照）与升级守护、systemd watchdog、异常重启记录、供电恢复服务自愈，以及实机快照隐私清理。完整说明见 [V2.2.0 发布说明](V2.2.0-RELEASE.md)。
 
 ---
 
@@ -10,7 +12,7 @@
 
 ### 1. 内核与启动
 
-- 内核：`Linux 7.2.2-alioth #43`，设备树基于 alioth 实际硬件。
+- 内核：`Linux 7.2.2-alioth #44`（#44 修复 PM8150B 充电驱动覆盖用户态 FCC 限流），设备树基于 alioth 实际硬件。
 - 通用 initramfs（`tools/init_fnos_generic.sh`）：
   - 通过 GPT `PARTLABEL=fnos_root` 查找 fnOS 根分区，找不到时扫描带 fnOS 标记的 ext4 分区；
   - 启动时删除 Android 第二 UFS LUN（`sde`），避免 fnOS 存储管理误挂 Android 分区；
@@ -76,7 +78,8 @@
 | 亮屏状态持续 5 分钟无操作 | 自动熄屏 |
 
 - 服务由 systemd 管理并开机自启；`systemd-logind` 配置避免与默认电源键逻辑冲突。
-- 安装脚本会重载 logind 配置并重启服务，通过 `k40-powerkey status` 输出状态。
+- V2.3.2：熄屏优先通过 DRM `DPMS=Off` 关闭显示，再关背光；亮屏先 `DPMS=On` 再恢复背光，异常时回退背光/`fb_blank`。控制接口统一为 `/run/k40-powerkey/control.sock`，首次启动初始化默认 20% 亮度并保存到 `/run/k40-powerkey/brightness`；每次由亮变熄递增 `/run/k40-powerkey/off_event` 的 `off_seq` 供桌面预锁；桌面运行（`/run/k40-desktop.active`）时释放 DRM 给 Weston、仅控背光并关闭自身自动熄屏。
+- 安装脚本会重载 logind 配置并重启服务，通过 `k40-powerkey status` 输出状态；V2 状态包含 `dpms_state`、`connector_id`、`off_seq`、`desktop_mode` 等字段。
 - 升级 fnOS 后如果 logind 配置被覆盖，重新运行 BAT 即可恢复。
 
 ---

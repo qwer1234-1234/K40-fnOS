@@ -2,7 +2,9 @@
 
 This document describes the underlying flash-package support and everything installed by `K40-fnOS-allinone-fixes.bat`, including file locations and caveats.
 
-> **New in V2.2.0 (vs. V2.1.0)**: unified K40 Control Panel, NUT UPS fix with charging ±2% hold policy, weighted multi-sensor thermal guard, USB Type-C network/OTG mode manager (status check, rollback, boot restore), screen and 1–100% brightness control (default 20%), mobile network / traffic / SMS limitation notice, unified external-storage permissions and automatic SMB, backup/restore (7 auto backups + 3 pre-restore snapshots) and fnOS upgrade guard, systemd watchdog, abnormal reboot log, power-restore service recovery, and real-device snapshot privacy cleanup. See [V2.2.0 release notes](V2.2.0-RELEASE.md) for details.
+> **New in V2.3.2 (vs. V2.2.0)**: K40 touch desktop suite with volume-key boot gate, DRM DPMS screen-off and desktop-mode handoff in `k40-powerkey`, Linux 7.2.2-alioth #44 fixing the PM8150B charger overriding the userspace FCC limit, NUT charger-status debounce and 3-point median filtering, control-panel AI/monitor/scheduler/notification/perf/UPS-sync pages, `X-K40-Action-Token` auth, native `ssh.service` fix, USB-only SMB filtering and `www-patch` auto-restore. See [V2.3.2 release notes](V2.3.2-RELEASE.md) for details.
+>
+> **New in V2.2.0 (vs. V2.1.0, historical)**: unified K40 Control Panel, NUT UPS fix with charging ±2% hold policy, weighted multi-sensor thermal guard, USB Type-C network/OTG mode manager (status check, rollback, boot restore), screen and 1–100% brightness control (default 20%), mobile network / traffic / SMS limitation notice, unified external-storage permissions and automatic SMB, backup/restore (7 auto backups + 3 pre-restore snapshots) and fnOS upgrade guard, systemd watchdog, abnormal reboot log, power-restore service recovery, and real-device snapshot privacy cleanup. See [V2.2.0 release notes](V2.2.0-RELEASE.md) for details.
 
 ---
 
@@ -10,7 +12,7 @@ This document describes the underlying flash-package support and everything inst
 
 ### Kernel and boot
 
-- Kernel: `Linux 7.2.2-alioth #43`.
+- Kernel: `Linux 7.2.2-alioth #44` (#44 fixes the PM8150B charger overriding the userspace FCC limit).
 - Generic initramfs (`tools/init_fnos_generic.sh`):
   - Locates the fnOS root partition by GPT `PARTLABEL=fnos_root`, falling back to scanning ext4 partitions with fnOS markers.
   - Removes the Android secondary UFS LUN (`sde`) at boot so fnOS storage management does not auto-mount Android partitions.
@@ -77,7 +79,8 @@ Files: `k40-powerkey` (`/usr/local/bin/k40-powerkey`), `k40-powerkey.service`, `
 | Screen on for 5 minutes | Auto screen off |
 
 - Managed by systemd with boot autostart; logind configuration avoids conflicting with default power-key handling.
-- The installer reloads logind and restarts the service, then prints `k40-powerkey status`.
+- V2.3.2: screen-off uses DRM `DPMS=Off` before backlight off, and screen-on sets `DPMS=On` before restoring backlight, falling back to backlight/`fb_blank` if DRM fails. Control is consolidated on `/run/k40-powerkey/control.sock`; default 20% brightness is initialized and saved to `/run/k40-powerkey/brightness`. Every on→off transition increments `off_seq` in `/run/k40-powerkey/off_event` for desktop pre-locking. In desktop mode (`/run/k40-desktop.active`) it releases DRM to Weston, controls only the backlight and disables its own auto screen-off.
+- The installer reloads logind and restarts the service, then prints `k40-powerkey status`; the V2 status includes `dpms_state`, `connector_id`, `off_seq` and `desktop_mode`.
 
 ---
 

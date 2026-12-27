@@ -1,7 +1,7 @@
-# Redmi K40（alioth）飞牛 fnOS V2.2.0 完整刷机包说明
+# Redmi K40（alioth）飞牛 fnOS V2.3.2 完整刷机包说明
 
 > 适用机型：Redmi K40 / K40 5G / POCO F3 / Mi 11X（代号 **alioth**，骁龙 870）
-> 版本：**V2.2.0**（基于 V2.1.0 结构，由当前 K40 实机 fnOS 提取并彻底清除个人数据后制作；已内置全部修复与 AI 加速组件，**刷机后无需再运行 BAT**）
+> 版本：**V2.3.2**（基于 V2.2.0 结构，由当前 K40 实机 fnOS 重新只读提取并彻底清除个人数据后制作；已内置全部最新修复与 AI 加速组件，**刷机后无需再运行 BAT**）
 > 刷机方式：**方案 1** —— 只恢复 fnOS 系统盘并写 boot，**不自动分区、不格式化、不改动 `fnos_vol`**
 > 默认登录：`admin` / `admin1234567891011`（首次登录后请立即修改）
 > Web 管理：`http://<手机IP>:5666` 或 `http://<手机IP>:5667`
@@ -55,26 +55,39 @@
 
 ---
 
-## 四、V2.2.0 刷机包内容
+## 四、V2.3.2 刷机包内容
 
-### 0. V2.2.0 主要变化
+### 0. V2.3.2 主要变化
 
-- **实机快照制作**：基于当前 K40 运行中的 fnOS 系统完整提取，保留 V2.1.0 之后新增的 K40 控制面板快捷开关、短信模块限制提示、温度保护/充电上限策略、NUT UPS、自动 SMB 共享、配置备份/恢复等全部 K40 适配内容。
-- **V2.2.0 重新打包修订（2026-12-26，版本号保持 V2.2.0）**：补回 QNN MobileNetV2 图像分类运行文件（`/opt/qnn/mobilenet/{qnn_classify.py,libmobilenet_v2.so,imagenet_classes.txt}`，不含 `dog.jpg` 等测试数据），修复全新刷入后 `k40-qnn-classify.service` 因缺少脚本反复失败的问题；同时修复 `k40-backup` 在 `admin` 用户下 `list/status` 静默为空的问题（备份目录 `root:Users 0750`，归档仍为 `0600 root`，无权限时明确提示使用 `sudo`）。个人数据清理范围不变，所有清理只在电脑提取副本上进行，手机系统分区未被修改。
-- **彻底清除个人数据**（只在电脑提取副本上清理，手机未被修改）：
-  - WiFi 配置与密码、移动网络/APN 个人修改、NetworkManager 连接记录、DNS/主机名中的个人 IP；
-  - 飞牛账号/远程访问/FN Connect 域名与 SSL 证书、trim 授权文件（`trim.lic`）、旧 device_id/machine_id 备份、旧 SSH 主机密钥；
-  - 相册/媒体数据库与日志、PostgreSQL 个人数据、浏览器用户数据与第三方应用（DDNS-GO、fygo-browser、迅雷）及其用户/组/UI 入口；
-  - Samba 个人共享（如相册、AI 模型目录）、自动挂载外接 U 盘共享记录、Samba 密码库/用户共享配置；
-  - K40 控制面板中的配置备份记录与原件、短信/验证码/流量/温控/重启原因/充电与 UPS 等运行状态、`/root` 历史与备份、`/etc/issue` 中写死的 IP。
-- **清除开发与测试残留**：QNN 测试图片/人脸样本/实验性 `libmclip_*.so`/venus 补丁备份、`server.py.bak-*` 等调试备份、旧 systemd 服务备份、`/etc/device_id.bak-*`、旧日志与缓存。
-- **保留通用默认配置**：默认屏幕亮度 20%、UPS 充电上限/下限（70%–80%）及低电量策略、温控保护策略、自动 SMB 共享默认配置、移动数据守卫默认配置（不含任何个人号码或状态）。
-- **首次开机重新生成身份**：自动生成新的 `/etc/device_id`、`/usr/trim/etc/machine_id` 与 SSH 主机密钥，并从本机基带分区读取 IMEI/EFS。
+- **最新实机快照重新提取**：基于 2026-12-27 当前 K40 实机系统（已运行 Linux 7.2.2-alioth #44、修复后的 NUT、K40 触屏桌面）只读提取；所有清理与打包均只在电脑副本进行，手机系统、分区及正在运行的电池监测服务未被修改。
+- **内核 #44：修复 PM8150B 充电驱动覆盖用户态 FCC 限流**：
+  - 修复 `qcom_pm8150b_charger` 中 `smb5_thermal_work` / `hvdcp_work` 在电量跨 79%/80% 时把 FCC 覆盖为 4A / 1.8A 的问题；
+  - 驱动记录用户态 FCC 上限并钳制内部热控/step_chg 目标，使 UPS 策略写入的 50–500mA 限流持续生效；
+  - 解决充电电流 4A 脉冲、电池电压上冲至 4.49V、79%↔80% 抖动及 NUT `OL ↔ OL CHRG` 反复跳变。
+- **NUT UPS 状态稳定性修复**：`k40-nut-ups` 增加充电状态 15 秒去抖与电压/电流 3 点中值滤波，消除 NUT 状态抖动与单点采样毛刺造成的假尖峰。
+- **新增 K40 触屏桌面完整套件**：
+  - K40 屏幕直接运行 fnOS Web 桌面（Weston DRM 合成器 + Chromium kiosk），支持触控、滑动、虚拟 26 键中英文键盘（候选栏加高、输入区自动上移）、九宫图案/6 位数字锁屏密码、最近任务清理返回桌面、桌面设置中自由启用/取消悬浮按钮（默认显示 IP）、右下角快捷操作等；
+  - `k40-desktop-gate` / `k40-desktop-mode` 启动门控：默认 `combo` 模式在 fnOS logo/IP 界面等待手动按击 **音量上、音量上、音量下、音量下** 后启动桌面，也可在控制面板/桌面设置中切换 `auto`（开机自动）或 `off`（关闭桌面）；
+  - 电脑提取副本中已清除桌面 Chromium 浏览器配置、Cookie/缓存、桌面设置与锁屏密码、日志和阶段备份，仅保留桌面程序与通用默认配置。
+- **彻底清除个人数据（仅电脑提取副本）**：
+  - 全部移除 DDNS-GO、fygo-browser（浏览器）、迅雷、相册/媒体 `@appdata` 运行数据、相册数据库/索引/回收站、PostgreSQL 数据并恢复干净默认库；
+  - 移除飞牛账号/远程与 FN Connect 域名证书、`trim.lic`、旧 machine_id/device_id 备份与旧 SSH 主机密钥；重新生成设备本地 TLS 证书、本地 CA 与 RSA 密钥对；
+  - 清除个人 Wi-Fi/APN/NetworkManager 配置、NetworkManager 状态、DHCP 租约、Samba 个人共享与密码库、upower/rmtfs/mhi-efs 运行状态；
+  - 清除 K40 控制面板备份记录/原件及短信/验证码/流量/温控/UPS/重启原因等全部运行状态；清除桌面 Chromium 配置与桌面阶段日志/备份；
+  - 清除 nginx 缓存、`minidlna.conf` 历史个人局域网 IP 并重置为本地地址、轮换 `cloud_storage_dav` 本地 `jwt_secret`；
+  - 清除 QNN 测试图片/样本/输出/备份/实验性 `libmclip_*.so`/venus 备份/`__pycache__`；
+  - **清除电池监测脚本与数据**：副本中不包含 `k40-battery-audit-6h` / `k40-battery-audit-12h` 可执行文件、systemd 单元、启用软链、`/var/lib/k40-battery-audit-*` 数据目录及任何引用。
+- **保留 V2.3.1 全部修复**：
+  - 统一由 fnOS 原生 `ssh.service` 监听 22 端口，移除冲突的 `k40-ssh.service`，首次启动自动生成新 SSH 主机密钥；
+  - K40 控制面板服务端/前端全部补齐操作令牌校验，性能模式仅调整 CPU/GPU 频率，恢复 UPS 规则自定义项与右侧快捷信息栏，前端 `www-patch` 丢失自动恢复；
+  - `k40-smb-auto`、`k40-vol00-perms` 仅处理 USB 总线路径（含 `/usb` 且不含 `ufshc`），不影响 `/vol1` 原生共享；
+  - 保留 QNN 人脸/分类与 CLIP 服务，修复 8100/8099/8101 运行时与 MobileNetV2 分类文件。
+- **保留通用默认配置**：默认屏幕亮度 20%、UPS 充电区间 70%–80% 与低电量策略、温控保护策略、自动 SMB 共享配置、移动数据守卫配置、桌面默认 `combo` 启动模式与锁屏默认状态（不含任何个人密码或设置）。
 
 
 ### 1. 启动镜像 `payload/boot-fnos-generic.img`
 
-- 与 V1.0.0 相同的 Linux **7.2.2-alioth #43** 内核与通用 initramfs；
+- Linux **7.2.2-alioth #44** 内核（含 PM8150B FCC 用户上限修复）与 V2.3.1 通用 initramfs/dtb；
 - initramfs 按 GPT `PARTLABEL=fnos_root` 查找并挂载根分区，不硬编码 `/dev/sda36`；
 - 保留隐藏 Android 第二 UFS LUN 逻辑、USB NCM/ACM 救援 shell；
 - 包含 Venus V4L2 视频编解码、Adreno 650/GMU、ath11k Wi-Fi、蓝牙、音频/触控、快充、SDX55M 基带、fnOS lockless md bitmap 兼容、相册写入权限等已验证驱动/补丁。
@@ -94,16 +107,18 @@
   - 四网 APN（Telecom/Unicom/Mobile/Broadnet 广电 cbnet）及 Web 移动网络页面四网显示；
   - 基带 5G 掉网 30 秒快速自愈；
   - zram 压缩 swap；Chromium 浏览器与 Let's Encrypt 正式证书环境。
+- **K40 触屏桌面组件**：`/usr/local/share/k40-desktop`、`/usr/local/bin/k40-desktop-*`、`k40-desktop.service` / `k40-desktop-browser.service` / `k40-desktop-gate.service`；默认 `/etc/k40-desktop/boot-mode=combo`（在 fnOS logo 界面按音量上/上/下/下启动桌面）；用户浏览器配置、桌面设置、锁屏密码与日志已清空。
 - **AI 加速组件**：
-  - `/opt/qnn`：Qualcomm QNN/Hexagon CDSP 运行时、人脸识别模型、CLIP 图文向量模型与服务脚本；MobileNetV2-12 8-bit 图像分类运行文件（`qnn_classify.py`、`libmobilenet_v2.so`、`imagenet_classes.txt`）已包含，测试图片与输出残留不打包；
+  - `/opt/qnn`：Qualcomm QNN/Hexagon CDSP 运行时、人脸识别模型、CLIP/MobileCLIP ONNX CPU 模型与依赖库、MobileNetV2-12 8-bit 图像分类运行时（`qnn_classify.py`、`libmobilenet_v2.so`、`imagenet_classes.txt`）均已包含；测试图片、样本、输出残留与实验性 `libmclip_*.so` 不打包；
   - `k40-qnn-face`、`k40-qnn-classify`、`k40-clip`、`qcom-stats-provider` 等 systemd 服务；
   - 系统设置/相册 AI 加速接入补丁、`qcom_stats/CDSP` 用户态采样、NPU 占用拖尾修复、相册模型 20GB 空间限制移除。
 - **隐私清理**：
-  - 原机 WiFi 配置与密码、NetworkManager leases/seen-bssids、`/var/lib/NetworkManager` 运行状态、`/etc/issue` 中的个人 IP 已移除；
-  - `/root` 历史/备份、旧 SSH 主机密钥、旧 machine-id/device_id 备份、旧 FN Connect 证书/域名与 trim 授权文件（`trim.lic`）、trim-sac capabilities 中的旧 machineId 均已移除/重置；
-  - 第三方应用 DDNS-GO、fygo-browser、迅雷及其用户/组/UI 入口与配置已移除；浏览器不保留任何用户配置；
+  - 原机 WiFi 配置与密码、NetworkManager leases/seen-bssids、`/var/lib/NetworkManager` 运行状态、`/var/lib/dhcp` 租约、`/etc/issue` 中的个人 IP、`minidlna.conf` 历史局域网 IP 已移除；
+  - `/root` 历史/备份、旧 SSH 主机密钥、旧 machine-id/device_id 备份、旧 FN Connect 域名证书与 trim 授权文件（`trim.lic`）均已移除/重置；设备本地 TLS/CA/RSA 证书密钥已重新生成，不含原机密钥材料；
+  - 第三方应用 DDNS-GO、fygo-browser、迅雷及其用户/组/UI 入口与配置已移除；Chromium 浏览器及 K40 桌面内置 Chromium 不保留任何用户配置、Cookie、缓存、桌面设置或锁屏密码；
   - 相册/媒体应用数据库与日志、PostgreSQL 个人数据（恢复为干净默认库）、Samba 密码库与个人共享、自动挂载 U 盘共享记录、upower 历史、共享链接、下载器配置、nginx 与系统日志均已清理；
-  - K40 控制面板备份记录/原件、短信/验证码/流量/温控/重启原因/充电与 UPS 等状态文件、`/var/lib/containerd` 元数据已移除；保留通用 `ups-policy.json`、`thermal-policy.json`、`mobile-guard.json`、`smb-auto.json` 默认配置；
+  - K40 控制面板备份记录/原件、短信/验证码/流量/温控/重启原因/充电与 UPS 等状态文件、`/var/lib/containerd` 元数据、`cloud_storage_dav` 旧本地密钥已移除/轮换；保留通用 `ups-policy.json`、`thermal-policy.json`、`mobile-guard.json`、`smb-auto.json` 默认配置；
+  - 电池监测临时脚本、systemd 服务、启用软链与全部采集数据已从副本彻底移除；
   - IMEI/EFS/射频校准（`/var/lib/rmtfs`、`/var/lib/mhi-efs`）为空，首次启动从本机分区重新读取；
   - QNN 测试/备份/示例图片（含人脸测试样本）、实验性 `libmclip_*.so` 与 venus 补丁备份已移除，仅保留运行时、ONNX 模型与依赖库。
 
@@ -153,4 +168,4 @@ fastboot reboot
 6. 资源管理中进程“硬盘读写”列显示 0/- 属内核限制；CPU/GPU 功耗与频率随温度动态变化。
 7. 刷机包不包含任何人的私人文件；请勿公开分享你自己的 EFS/基带备份、WiFi 密码或 SSH 私钥。
 8. 首次启动后建议修改默认密码并检查 fnOS 激活状态。
-9. V1.0.0、V2.1.0 Release 及其附件保持不变；V2.2.0 为基于实机快照清理后的通用更新版刷机包。
+9. V1.0.0、V2.1.0、V2.2.0 Release 及其附件保持不变；V2.3.2 为基于最新实机快照清理后的通用更新版刷机包（含 V2.3.1 修复、K40 触屏桌面、#44 内核与 NUT 稳定性修复）。
