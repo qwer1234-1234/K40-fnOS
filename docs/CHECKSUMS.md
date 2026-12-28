@@ -2,7 +2,30 @@
 
 发布附件均为本仓库构建产物。下载后请核对 SHA256；合并后的 ZIP 与整体 ZIP 的 SHA256 一致。
 
-## V2.3.2（最新版本）
+## V3.0.0（最新版本）
+
+| 文件 | 大小（bytes） | SHA256 |
+|---|---:|---|
+| `K40-fnOS-V3.0.0-flashpkg.zip.001` | 1,992,294,400 | `472bed770aece590fd2f802b4f2430ee6d59445c26bc27233c9006fc628e142d` |
+| `K40-fnOS-V3.0.0-flashpkg.zip.002` | 836,654,748 | `30643a09ddf56e46bf38cfccf1ee64008f97dd5a38e243eb5f5d1504b589470e` |
+| 合并后 `K40-fnOS-V3.0.0-flashpkg.zip` | 2,828,949,148 | `733f1fef758df24214ccd65176521a0e5ec64260e512cc905a83e3a93ed79db6` |
+| `K40-fnOS-V3.0.0-kernel-source-7.2.2-alioth-48.tar.gz` | 273,166,002 | `aaa0100f296c59bff5a507e871eb1f9646d29b38772b596cbfebb2a89c1f7f50` |
+| `payload/fnos-rootfs.tar.gz`（V3.0.0 包内） | 2,812,516,813 | `ff317c27dbde73d33386b0863555c186c10ed1efc0299e62e16e76091fdc747f` |
+| `payload/boot-fnos-generic.img`（V3.0.0 包内，#48 内核） | 67,588,096 | `a8ab119590f2877558953beff57b534e1073fad0a995f9aaa74dca48b34256ae` |
+| `payload/checksums.sha256`（V3.0.0 包内） | 174 | `eab40b46431243e2c05f2509a851b2b17d70715873563b081371ca9116dac6db` |
+| `SHA256SUMS.txt` | 412 | `9c95b8d95fd678ee0ec1dde7c33871e38b7a061dc915130bf730e438f11efa57` |
+
+合并命令（Windows CMD）：
+
+```bat
+copy /b K40-fnOS-V3.0.0-flashpkg.zip.001 + K40-fnOS-V3.0.0-flashpkg.zip.002 K40-fnOS-V3.0.0-flashpkg.zip
+```
+
+V3.0.0 基于 2026-12-28 当前 K40 实机 fnOS 重新只读提取、在电脑副本清理个人数据后制作，内置到 Linux 7.2.2-alioth #48 的全部累计更新：内核 #46/#47/#48、FT8756 触摸修复、桌面 GPU 硬件渲染与 90/120Hz、桌面应用与交互完善、性能/监控优化等；刷机后无需运行 BAT。详见 [V3.0.0 发布说明](V3.0.0-RELEASE.md)。
+
+V3.0.0 Release 同时上传 **#48 内核源码包** `K40-fnOS-V3.0.0-kernel-source-7.2.2-alioth-48.tar.gz`，包含完整 Linux 7.2.2-alioth 源码、最终 `.config`、`config-7.2.2-alioth-48`、`README-内核源码说明.txt` 与 `K40-patches-v3/` 7 个补丁。
+
+## V2.3.2（旧版，Release / tag / 附件原样保留）
 
 | 文件 | 大小（bytes） | SHA256 |
 |---|---:|---|

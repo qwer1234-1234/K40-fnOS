@@ -1,5 +1,5 @@
 ﻿# -*- coding: utf-8 -*-
-# Redmi K40 (alioth) fnOS V2.2.0 installer - Option 1 (no partitioning / no formatting)
+# Redmi K40 (alioth) fnOS V3.0.0 installer - Option 1 (no partitioning / no formatting)
 # Restores rootfs onto a pre-created ext4 partition PARTLABEL=fnos_root,
 # writes generic fnOS boot image to chosen A/B slot, leaves fnos_vol untouched.
 $ErrorActionPreference = 'Stop'
@@ -40,7 +40,7 @@ function Parse-KeyValues([string]$text) {
 }
 
 Write-Host "============================================================" -ForegroundColor Cyan
-Write-Host " Redmi K40 (alioth) fnOS V2.2.0 完整刷机包（方案 1：不自动分区、不格式化）" -ForegroundColor Cyan
+Write-Host " Redmi K40 (alioth) fnOS V3.0.0 完整刷机包（方案 1：不自动分区、不格式化）" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host ""
 Write-Host "本脚本只做三件事："
@@ -275,7 +275,7 @@ if ($slot -eq 'B') {
 Write-Host ""
 Write-Host "首次启动需要约 30 秒到系统；进入后请在浏览器访问 http://<手机IP>:5666 或 :5667。"
 Write-Host "默认登录账号：admin，默认密码：admin1234567891011（首次登录后请立即修改）。"
-Write-Host "  已在安装包内内置全部修复（电源键、UPS、状态栏、CPU/GPU 信息、四网 APN、zram、相册权限守护、控制台标题、QNN/AI 加速等），无需再运行 BAT。"
+Write-Host "  已在安装包内内置全部修复（#48 内核与触摸驱动、电源键、UPS 充电策略、GPU 负载监控、桌面/终端、四网 APN、zram、相册权限守护、QNN/AI 加速等），无需再运行 BAT。"
 Write-Host "进入飞牛后，在【存储空间】里使用 fnos_vol 分区创建存储池即可；本安装包没有预先格式化它。"
 Write-Host "如果启动异常，可用 TWRP 把备份的 boot_$slot.before.img 写回 $bootDev。"
 Write-Host ""

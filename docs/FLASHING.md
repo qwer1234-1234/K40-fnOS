@@ -1,9 +1,10 @@
-# Redmi K40（alioth）飞牛 fnOS V2.3.2 完整刷机包说明
+# Redmi K40（alioth）飞牛 fnOS V3.0.0 完整刷机包说明
 
-> 适用机型：Redmi K40 / K40 5G / POCO F3 / Mi 11X（代号 **alioth**，骁龙 870）
-> 版本：**V2.3.2**（基于 V2.2.0 结构，由当前 K40 实机 fnOS 重新只读提取并彻底清除个人数据后制作；已内置全部最新修复与 AI 加速组件，**刷机后无需再运行 BAT**）
-> 刷机方式：**方案 1** —— 只恢复 fnOS 系统盘并写 boot，**不自动分区、不格式化、不改动 `fnos_vol`**
-> 默认登录：`admin` / `admin1234567891011`（首次登录后请立即修改）
+> 适用机型：Redmi K40 / K40 5G / POCO F3 / Mi 11X（代号 **alioth**，骁龙 870）  
+> 版本：**V3.0.0**（基于 2026-12-28 当前 K40 实机 fnOS 重新只读提取，在电脑副本清理个人数据后制作；内置到 #48 内核的全部最新修复与桌面/系统更新，**刷机后无需再运行 BAT**）  
+> 内核：**Linux 7.2.2-alioth #48**（通用启动镜像 + rootfs 模块同步更新）  
+> 刷机方式：**方案 1** —— 只恢复 fnOS 系统盘并写 boot，**不自动分区、不格式化、不改动 `fnos_vol`**  
+> 默认登录：`admin` / `admin1234567891011`（首次登录后请立即修改）  
 > Web 管理：`http://<手机IP>:5666` 或 `http://<手机IP>:5667`
 
 ---
@@ -21,7 +22,7 @@
 
 1. 分区名必须严格为 `fnos_root` 和 `fnos_vol`。
 2. `fnos_root` 必须已经是 ext4；安装脚本不会格式化它。
-3. `fnos_vol` 不会被安装包格式化或写入；已有数据会保留。
+3. `fnos_vol` 不会被安装包格式化或写入；已有数据会保留（本次刷机包不包含任何人的 `/vol1` 个人文件）。
 4. 建议先备份重要数据；刷机会覆盖目标槽位的 `boot` 和 `fnos_root`。
 5. 电脑需能识别 TWRP 下的 ADB 设备，且同一时间只连接一台手机。
 
@@ -35,7 +36,7 @@
 4. 选择刷入槽位 **A** 或 **B**，并再次输入同一槽位确认。
 5. 输入大写 **`YES`** 确认写入。
 6. 脚本会自动把目标槽位的原 boot 备份到 `backup\<时间戳>\boot_A.before.img` 或 `boot_B.before.img`，并保存分区信息。
-7. 脚本通过 USB 流式传输约 2.8 GB 的 `payload\fnos-rootfs.tar.gz` 到 `fnos_root`，成功后把 `payload\boot-fnos-generic.img` 写入目标槽位 `boot_a` 或 `boot_b`。
+7. 脚本通过 USB 流式传输约 2.8 GB 的 `payload\fnos-rootfs.tar.gz` 到 `fnos_root`，成功后把 `payload\boot-fnos-generic.img`（#48 内核）写入目标槽位 `boot_a` 或 `boot_b`。
 8. 写入完成后重启手机。
 
 > 整个 rootfs 传输过程中不要拔 USB 线。若 rootfs 恢复失败，脚本不会写 boot；若写 boot 失败，可用备份的 `boot_X.before.img` 还原。
@@ -50,82 +51,80 @@
   - 生成唯一 `/etc/device_id` 与 `/usr/trim/etc/machine_id`（`k40-fn-identity-fix.service`），同步 trim-sac machineId，并重启已启动的 FN Connect 服务；
   - 生成 SSH 主机密钥（`k40-ssh-keygen.service`）；
   - 从**本机**基带分区读取 modem 数据到 `/var/lib/rmtfs`（`k40-rmtfs-seed.service`）；
-  - 启用 zram、电源键/UPS、状态栏、控制台固定标题、四网 APN、应用中心权限守护、QNN/AI 加速等服务。
+  - 启用 zram、电源键/UPS、状态栏、控制台固定标题、四网 APN、应用中心权限守护、GPU 负载监控、QNN/AI 加速、K40 桌面等服务。
 - 进入飞牛 Web 后，在【存储空间】中选择 `fnos_vol` 对应磁盘/分区创建存储池。存储池创建后，`k40-assemble-md.service` 会按 `PARTLABEL=fnos_vol` 自动组 md 阵列。
 
 ---
 
-## 四、V2.3.2 刷机包内容
+## 四、V3.0.0 主要更新与新增功能（相对 V2.3.2）
 
-### 0. V2.3.2 主要变化
+> 详细逐项说明另见包内 `V3.0.0-更新说明.md`；V2.3.2 已有的修复、组件与使用方式全部沿用。
 
-- **最新实机快照重新提取**：基于 2026-12-27 当前 K40 实机系统（已运行 Linux 7.2.2-alioth #44、修复后的 NUT、K40 触屏桌面）只读提取；所有清理与打包均只在电脑副本进行，手机系统、分区及正在运行的电池监测服务未被修改。
-- **内核 #44：修复 PM8150B 充电驱动覆盖用户态 FCC 限流**：
-  - 修复 `qcom_pm8150b_charger` 中 `smb5_thermal_work` / `hvdcp_work` 在电量跨 79%/80% 时把 FCC 覆盖为 4A / 1.8A 的问题；
-  - 驱动记录用户态 FCC 上限并钳制内部热控/step_chg 目标，使 UPS 策略写入的 50–500mA 限流持续生效；
-  - 解决充电电流 4A 脉冲、电池电压上冲至 4.49V、79%↔80% 抖动及 NUT `OL ↔ OL CHRG` 反复跳变。
-- **NUT UPS 状态稳定性修复**：`k40-nut-ups` 增加充电状态 15 秒去抖与电压/电流 3 点中值滤波，消除 NUT 状态抖动与单点采样毛刺造成的假尖峰。
-- **新增 K40 触屏桌面完整套件**：
-  - K40 屏幕直接运行 fnOS Web 桌面（Weston DRM 合成器 + Chromium kiosk），支持触控、滑动、虚拟 26 键中英文键盘（候选栏加高、输入区自动上移）、九宫图案/6 位数字锁屏密码、最近任务清理返回桌面、桌面设置中自由启用/取消悬浮按钮（默认显示 IP）、右下角快捷操作等；
-  - `k40-desktop-gate` / `k40-desktop-mode` 启动门控：默认 `combo` 模式在 fnOS logo/IP 界面等待手动按击 **音量上、音量上、音量下、音量下** 后启动桌面，也可在控制面板/桌面设置中切换 `auto`（开机自动）或 `off`（关闭桌面）；
-  - 电脑提取副本中已清除桌面 Chromium 浏览器配置、Cookie/缓存、桌面设置与锁屏密码、日志和阶段备份，仅保留桌面程序与通用默认配置。
-- **彻底清除个人数据（仅电脑提取副本）**：
-  - 全部移除 DDNS-GO、fygo-browser（浏览器）、迅雷、相册/媒体 `@appdata` 运行数据、相册数据库/索引/回收站、PostgreSQL 数据并恢复干净默认库；
-  - 移除飞牛账号/远程与 FN Connect 域名证书、`trim.lic`、旧 machine_id/device_id 备份与旧 SSH 主机密钥；重新生成设备本地 TLS 证书、本地 CA 与 RSA 密钥对；
-  - 清除个人 Wi-Fi/APN/NetworkManager 配置、NetworkManager 状态、DHCP 租约、Samba 个人共享与密码库、upower/rmtfs/mhi-efs 运行状态；
-  - 清除 K40 控制面板备份记录/原件及短信/验证码/流量/温控/UPS/重启原因等全部运行状态；清除桌面 Chromium 配置与桌面阶段日志/备份；
-  - 清除 nginx 缓存、`minidlna.conf` 历史个人局域网 IP 并重置为本地地址、轮换 `cloud_storage_dav` 本地 `jwt_secret`；
-  - 清除 QNN 测试图片/样本/输出/备份/实验性 `libmclip_*.so`/venus 备份/`__pycache__`；
-  - **清除电池监测脚本与数据**：副本中不包含 `k40-battery-audit-6h` / `k40-battery-audit-12h` 可执行文件、systemd 单元、启用软链、`/var/lib/k40-battery-audit-*` 数据目录及任何引用。
-- **保留 V2.3.1 全部修复**：
-  - 统一由 fnOS 原生 `ssh.service` 监听 22 端口，移除冲突的 `k40-ssh.service`，首次启动自动生成新 SSH 主机密钥；
-  - K40 控制面板服务端/前端全部补齐操作令牌校验，性能模式仅调整 CPU/GPU 频率，恢复 UPS 规则自定义项与右侧快捷信息栏，前端 `www-patch` 丢失自动恢复；
-  - `k40-smb-auto`、`k40-vol00-perms` 仅处理 USB 总线路径（含 `/usb` 且不含 `ufshc`），不影响 `/vol1` 原生共享；
-  - 保留 QNN 人脸/分类与 CLIP 服务，修复 8100/8099/8101 运行时与 MobileNetV2 分类文件。
-- **保留通用默认配置**：默认屏幕亮度 20%、UPS 充电区间 70%–80% 与低电量策略、温控保护策略、自动 SMB 共享配置、移动数据守卫配置、桌面默认 `combo` 启动模式与锁屏默认状态（不含任何个人密码或设置）。
+### 1. 内核与底层修复
 
+1. **内核 #46：PM8150B 充电驱动新增再使能节点**：`qcom-pm8150b-charger` 新增 `device/recharge` sysfs 节点，写入 `1` 时执行 `CHARGING_ENABLE_CMD` 0→300ms→1 并重新写入 FCC；读取返回 1/-1/0。驱动 15 秒自动看护在 FCC≤500mA 时关闭，避免与 USB 直供限流策略冲突。
+2. **内核 #46：UPS 充电滞回与再使能策略**：`k40-ups-policy` 新增 45 秒调整驻留、单步 50mA、±30mA 死区、80% 目标 -20mA / 79% +90mA / ≤78% +120mA 的阶梯控制；在线且处于 Not charging/Full 持续 45 秒并满足容量≤上限-1 或平滑电流<-10mA 时触发 `recharge`（冷却 90 秒，先抬 FCC≥150mA 再写 recharge 并 30 秒验证），并记录对应状态字段，解决充电终止后无法再充及 50↔150/200mA 抖动。
+3. **内核 #47：日志与性能统计修复**：QRTR `failed while handling packet` 由 `pr_err` 降为 `pr_debug`；开启 `CONFIG_TASKSTATS`、`CONFIG_TASK_XACCT`、`CONFIG_TASK_IO_ACCOUNTING`，补齐 `/proc/<pid>/io`；开启 `CONFIG_INTERCONNECT_QCOM_OSM_L3`，`qcom-cpufreq-hw` 在非 `-EPROBE_DEFER` 的 icc 路径失败时告警并继续，修复 `Failed to find icc paths` 导致 cpufreq 丢失。
+4. **内核 #47：扩展 USB 网卡支持**：新增 `cdc_mbim.ko`、`huawei_cdc_ncm.ko` 及依赖模块 `cdc_wdm`、`cdc_ncm`、`cdc_ether`、`usbnet`、`mii`（ASIX AX88279 暂无驱动，未包含）。
+5. **内核 #48：FT8756 触摸驱动修复（Issue #4 #1）**：保留原装屏默认 `0xA0` + CRC 校验，CRC 失败时本次自动回退 `0x80` 无 CRC 读取，连续 3 次失败后切换无 CRC 模式；`point[60]==0` 或旧协议 `0xEF/0xFF` 按无触摸处理；跳过 `p==0` 槽位，不再伪造 `(0,0)` 触摸；每次成功读取均执行 `input_mt_sync_frame()+input_sync()` 释放抬手槽位；修复 `devm_kzalloc` 内存泄漏、读缓冲区长度不足与 `IRQF_ONESHOT` 线程中断里多余的 `disable_irq/enable_irq`。
 
-### 1. 启动镜像 `payload/boot-fnos-generic.img`
+### 2. 桌面渲染、显示与触控
 
-- Linux **7.2.2-alioth #44** 内核（含 PM8150B FCC 用户上限修复）与 V2.3.1 通用 initramfs/dtb；
-- initramfs 按 GPT `PARTLABEL=fnos_root` 查找并挂载根分区，不硬编码 `/dev/sda36`；
-- 保留隐藏 Android 第二 UFS LUN 逻辑、USB NCM/ACM 救援 shell；
-- 包含 Venus V4L2 视频编解码、Adreno 650/GMU、ath11k Wi-Fi、蓝牙、音频/触控、快充、SDX55M 基带、fnOS lockless md bitmap 兼容、相册写入权限等已验证驱动/补丁。
+6. **桌面切换 GPU 硬件渲染（Issue #4 #4/#5）**：Weston 10.0.1 由 pixman 软渲染 + DRM shadow framebuffer 切换为 Mesa 25.0.7 / freedreno（Adreno 650，`GL renderer: FD650`）GLES 合成；Chromium 启用 ANGLE GL、GPU rasterization、zero-copy，限定 freedreno Vulkan ICD 并禁用 Vulkan，同时绕过 fnOS 内置飞腾 `ftg340` 厂商库，避免 EGL/Vulkan 加载错误。连续拖动卡顿、发热明显和软渲染下 weston 长时运行稳定性风险明显改善。
+7. **触控响应与优先级优化**：Weston `repaint-window` 由默认 7ms 调至 1ms，`k40-desktop.service` 增加 `Nice=-10`，GPU 渲染下触摸拖动更跟手，快速连点基本不再丢失。
+8. **屏幕刷新率设置**：桌面设置新增“屏幕刷新率”，可选 **120 Hz / 90 Hz**；切换时写入 weston.ini 的 `[output] mode=1080x2400@120` 或 `@90`，自动重启桌面显示服务生效，并显示当前运行刷新率。
+9. **状态栏与锁屏挖孔避让**：桌面顶部状态栏与锁屏顶部统一到 **52px 垂直中心线**，锁屏顶部字号统一为 30px、电池样式与桌面一致；时间、星期、灵动岛和右侧状态胶囊保持同一水平线，避免被物理摄像头挖孔遮挡。
+10. **GPU 占用显示修复**：新增 `k40-gpu-load.service`、`/usr/local/bin/k40-gpu-load.py`、`/usr/local/lib/k40-gpu-preload.so` 及 `resmon_service.service.d/10-k40-gpu.conf`。采样服务每秒统计 `/proc/<pid>/fdinfo` 中 `drm-engine-gpu` 的客户端增量并写入 `/run/k40-gpu/load`，通过预加载库注入 fnOS 资源监控，供 Web 面板、K40 面板与桌面悬浮钮读取；解决 mainline 内核无 GPU load sysfs 导致 Web 端 GPU 占用一直显示 0。
 
-### 2. 系统盘 `payload/fnos-rootfs.tar.gz`（约 2.8 GB gzip / 约 7.0 GB 解压）
+### 3. 桌面功能、应用与交互
 
-已清理个人隐私的 fnOS 系统快照（**不包含 `/vol1` 个人文件、照片、应用安装目录与日志**），并已内置全部修复：
+11. **锁屏与自动熄屏修复（Issue #4 #2/#3）**：锁屏期间也执行自动熄屏计时，锁屏/亮屏时重置 idle；无密码锁屏单指上滑距离超过 90px 即解锁并统一清理滑动状态，不再完全依赖可能丢失的 `pointerup`；九宫图案与 6 位数字密码认证流程保持不变。
+12. **桌面悬浮钮增强**：新增 **GPU 占用、GPU 温度、实时网速** 悬浮钮；所有悬浮钮固定占用宽度，数值变化不再引起换行跳动；显示中的悬浮钮可通过 ↑ / ↓ 调整先后顺序并自动保存，支持恢复默认；上移/下移按钮放大至 **66×60px**，按钮间距调整为 **50px** 降低误触。
+13. **首页应用、应用抽屉与主屏管理**：主屏默认扩展为 16 宫格应用（新增浏览器、下载、传输任务、截屏录屏、便签、时钟、全部应用等）；新增“全部应用”抽屉与全局搜索（支持搜索应用、便签、计算式）；桌面设置新增“主屏应用”开关，可增删主屏图标、查看应用计数并一键“恢复默认排列”。
+14. **图标长按拖动排序与锁定**：主屏图标长按约 0.4 秒进入拖动排序，带 FLIP 让位动画与落位回弹，松手自动保存；长按 Dock 图标同样可调整底部快捷栏顺序；桌面设置新增“应用图标锁定”开关，锁定后长按不移动并提示，轻点仍可正常打开应用。
+15. **Dock 与系统概览重排**：底部 Dock 去除与主屏重复的“飞牛 fnOS / 终端 / 控制中心 / 相册”，最终精简重排为 5 项：**控制中心、锁定屏幕、电源、系统状态、桌面设置**；移除右下角“快捷操作”卡片，原“系统概览”改为占满整行的全宽卡片，按 4 列 × 2 行显示 8 项信息：CPU 温度、内存占用、存储空间1、已运行时长、电池电量与充电状态、GPU 状态与温度、系统负载、本机 IP。
+16. **Dock 新增电源按钮**：在“锁定屏幕”与“系统状态”之间新增电源按钮，点击弹出 **关机 / 重启** 选项，确认后调用后端 `/system-power`（携带 `X-K40-Action-Token`），由 `server.py` 执行 `systemctl poweroff` 或 `systemctl reboot`；保留高风险操作确认流程。
+17. **底部导航栏顺序设置**：桌面设置新增“底部导航栏”项，提供“返回 · 主页 · 最近任务”和“最近任务 · 主页 · 返回”两种排列，使用 `k40desk.nav.order` 持久化，切换后立即生效；最右侧屏幕键盘按键位置始终不变。
+18. **控制中心升级**：补充媒体音量滑块与静音（当前无音频输出设备，仅调节桌面内网页媒体音量并记忆设置）、截屏、录屏、勿扰模式、关闭屏幕、锁定屏幕、移动数据、Wi-Fi、桌面设置、刷新状态等快捷控制；新增性能模式、网络连接、存储与系统、飞牛守护状态卡片，并显示录屏状态。
+19. **便签应用**：新增便签应用，支持新建、编辑、删除、搜索、置顶与自动保存；便签数据由本机 K40 控制服务持久化，重启后仍保留。
+20. **时钟与日历（农历 / 万年历）**：新增时钟应用，包含时钟、秒表（计次）、倒计时（结束发送桌面通知）、日历；日历支持农历、二十四节气、传统节日、生肖与 1901–2100 年“万年历”跳转与日程记录；桌面日期后显示农历，点击主屏时间大标题打开时钟，点击日期或星期打开日历。
+21. **计算器**：新增普通与科学计算器，支持括号、百分比、幂及常用函数，支持计算历史记录。
+22. **剪贴板**：新增剪贴板应用，与终端共享剪贴板（`/tmp/k40-desktop-clipboard`），支持读取当前内容、编辑保存、查看最近复制历史与清空历史。
+23. **传输任务与下载入口**：新增“传输任务”应用，显示实时上传/下载网速、局域网地址与外接存储信息，并提供飞牛“下载中心”入口；主屏新增“下载”应用，直接打开 `/apps/download/`。
+24. **分屏 / 小窗**：原生应用标题栏新增分屏按钮，可选择第二个原生应用在下半屏同时显示，实现便签、时钟、计算器、浏览器、截屏录屏、剪贴板、传输任务、通知中心等应用的分屏同时使用。
+25. **截屏与屏幕录制**：新增“截屏录屏”应用，支持截取当前屏幕、保存、缩略图预览、查看与删除；录屏由失败的 `ffmpeg kmsgrab` 改为通过 Chromium CDP screencast 采集桌面合成后的真实帧并编码为 **720×1600、约 20fps 的 H.264 MP4**，最长 3 分钟，静止画面保持时间轴，停止后等待编码完成再弹出预览；修复录屏花屏，并支持控制中心快速开始/停止与通知记录。
+26. **浏览器能力完善**：浏览器支持内嵌浏览与桌面内全屏“网页面板”两种方式，“新窗口打开”改为桌面内全屏网页面板（支持关闭/后退/前进/刷新），修复 kiosk 下 `window.open` 无反应与窗口表现不一致；扩展对子框架移除 `X-Frame-Options` 与 `Content-Security-Policy` 嵌入限制；首页改为内置必应起始页 `bing.html`，修复必应空白，首次打开默认进入必应；顶部地址栏支持网址/搜索词/前往/收藏，提供快捷入口、书签、最近浏览，底部固定“前进 / 后退 / 刷新”图标工具栏。
+27. **虚拟键盘与输入法桥接**：输入法扩展（K40 IME Bridge）向跨域网页与同源子页面注入桌面虚拟键盘，支持百度、必应、飞牛页面等输入框点击后自动弹出并输入中英文；右下角键盘图标通过桌面广播切换外部页面与飞牛页面键盘的显示/收起；修复飞牛页面输入框被整屏键盘占满、同源子页面重复创建虚拟键盘的问题。
+28. **终端键盘问题修复**：修复打开终端点击底部“输入命令”输入栏后键盘自动缩回、键盘弹起瞬间误触按键的问题。根因是键盘覆盖输入栏后 finger-up 合成鼠标点击落到空格键导致输入框失焦；修复为桌面根页面同步添加 `body.k40-vk-open`、IME 扩展在捕获阶段吞掉 `mousedown/mouseup/click`、`terminal.css` 为输入栏增加随 `--k40-vk-height` 变化的底部内边距。
+29. **通知中心修复与完善**：聚合桌面本地提醒与服务端系统通知历史，顶部通知灵动岛与角标显示未读数量、类型图标、标题与时间；每条通知新增 **× 单条删除**，顶部“清空全部”同时清空本地提醒与服务端历史；后端新增 `/notifications-action` 的 `delete` 与 `clear` 操作；修复“清空全部”按钮文字换行，并支持勿扰模式。
+30. **界面可读性与操作引导**：统一提升系统概览副标题、通知类型/时间标签、应用列表说明等小字号至 22–24px，优化按钮触控尺寸；桌面设置新增“操作说明”卡片，说明控制中心、拖动排序、时间/日历、主屏应用管理、底部导航栏与锁屏手势。
 
-- **底层**：Linux 7.2.2-alioth 内核模块、完整固件（Adreno 650、SDX55M 基带、ath11k/QCA6390、BT/音频/DSP 等）、移动网络/MHI/USB 网络/SSH/GPU 转码/相册权限/时区/启动优化服务。
-- **已内置的系统修复（无需运行 BAT）**：
-  - 电源键单击亮/熄屏、长按关机、亮屏自动熄屏；
-  - CPU/GPU 型号与内存规格显示、资源管理进程列表修复；
-  - UPS 充电上下限/低电量自动关机/USB 直供、右侧状态栏电量与供电状态；
-  - 控制台固定标题（屏蔽 `adsprpcd_audiopd.service` 日志刷屏）；
-  - 应用中心 `*-tpk` 权限修复、相册文件属主守护（回收站可正常删除）；
-  - FN Connect `trim_nginx` `PrivateTmp=false` 修复 + 首次开机唯一设备 ID 初始化；
-  - 四网 APN（Telecom/Unicom/Mobile/Broadnet 广电 cbnet）及 Web 移动网络页面四网显示；
-  - 基带 5G 掉网 30 秒快速自愈；
-  - zram 压缩 swap；Chromium 浏览器与 Let's Encrypt 正式证书环境。
-- **K40 触屏桌面组件**：`/usr/local/share/k40-desktop`、`/usr/local/bin/k40-desktop-*`、`k40-desktop.service` / `k40-desktop-browser.service` / `k40-desktop-gate.service`；默认 `/etc/k40-desktop/boot-mode=combo`（在 fnOS logo 界面按音量上/上/下/下启动桌面）；用户浏览器配置、桌面设置、锁屏密码与日志已清空。
-- **AI 加速组件**：
-  - `/opt/qnn`：Qualcomm QNN/Hexagon CDSP 运行时、人脸识别模型、CLIP/MobileCLIP ONNX CPU 模型与依赖库、MobileNetV2-12 8-bit 图像分类运行时（`qnn_classify.py`、`libmobilenet_v2.so`、`imagenet_classes.txt`）均已包含；测试图片、样本、输出残留与实验性 `libmclip_*.so` 不打包；
-  - `k40-qnn-face`、`k40-qnn-classify`、`k40-clip`、`qcom-stats-provider` 等 systemd 服务；
-  - 系统设置/相册 AI 加速接入补丁、`qcom_stats/CDSP` 用户态采样、NPU 占用拖尾修复、相册模型 20GB 空间限制移除。
-- **隐私清理**：
-  - 原机 WiFi 配置与密码、NetworkManager leases/seen-bssids、`/var/lib/NetworkManager` 运行状态、`/var/lib/dhcp` 租约、`/etc/issue` 中的个人 IP、`minidlna.conf` 历史局域网 IP 已移除；
-  - `/root` 历史/备份、旧 SSH 主机密钥、旧 machine-id/device_id 备份、旧 FN Connect 域名证书与 trim 授权文件（`trim.lic`）均已移除/重置；设备本地 TLS/CA/RSA 证书密钥已重新生成，不含原机密钥材料；
-  - 第三方应用 DDNS-GO、fygo-browser、迅雷及其用户/组/UI 入口与配置已移除；Chromium 浏览器及 K40 桌面内置 Chromium 不保留任何用户配置、Cookie、缓存、桌面设置或锁屏密码；
-  - 相册/媒体应用数据库与日志、PostgreSQL 个人数据（恢复为干净默认库）、Samba 密码库与个人共享、自动挂载 U 盘共享记录、upower 历史、共享链接、下载器配置、nginx 与系统日志均已清理；
-  - K40 控制面板备份记录/原件、短信/验证码/流量/温控/重启原因/充电与 UPS 等状态文件、`/var/lib/containerd` 元数据、`cloud_storage_dav` 旧本地密钥已移除/轮换；保留通用 `ups-policy.json`、`thermal-policy.json`、`mobile-guard.json`、`smb-auto.json` 默认配置；
-  - 电池监测临时脚本、systemd 服务、启用软链与全部采集数据已从副本彻底移除；
-  - IMEI/EFS/射频校准（`/var/lib/rmtfs`、`/var/lib/mhi-efs`）为空，首次启动从本机分区重新读取；
-  - QNN 测试/备份/示例图片（含人脸测试样本）、实验性 `libmclip_*.so` 与 venus 补丁备份已移除，仅保留运行时、ONNX 模型与依赖库。
+### 4. 性能、监控与系统优化
 
-### 3. 安装工具
+31. **桌面后台轮询降载**：`/screen-event` 轮询由 250ms 调整为亮屏 1s、熄屏 500ms（保证亮屏瞬间锁屏及时绘制）、页面隐藏 3s；`/panel` 刷新由 3.5s 调整为亮屏 6s、熄屏 20s、页面隐藏 30s，降低空闲 CPU 占用与常驻唤醒。
+32. **Chromium 启动与缓存优化**：桌面浏览器使用独立 128MB 磁盘缓存（`/tmp/k40-chromium-cache`），关闭后台网络、组件更新、同步、崩溃上报与域名可靠性请求，启用 `metrics-recording-only`，并配置 Mesa/freedreno 库路径与 Vulkan ICD；清理旧版 Chromium Cache / Code Cache。
+33. **日志与备份自动清理**：`/etc/logrotate.d/rsyslog` 增加 `maxsize 10M`、`rotate 2`；新增 `/usr/local/bin/k40-prune-backups` 并在 `k40-backup.service` 中通过 `ExecStartPost` 自动清理旧部署备份：内核部署快照保留最近 1 份，其余带时间戳的部署/配置备份每组保留最近 2 份，不触碰非时间戳备份。
+34. **磁盘空间与旧库清理**：清理 `/var/tmp/official_clip`（约 1.5GB）、`/var/tmp/k40-usbnet-extract` 等临时目录；执行 `apt-get clean`、清除旧日志轮转文件、移除旧版 `libglapi-mesa`（保留当前 Mesa 25.0.7），避免与现有 GPU 渲染库混存。
+35. **桌面服务启动依赖整理**：整理 `k40-desktop.service`、`k40-desktop-gate.service` 依赖声明与启动先后关系，移除会与默认目标冲突的 `Conflicts=` 配置，明确 `Wants=systemd-user-sessions/trim_nginx/k40-desktop-browser` 与 gate 在桌面之前启动，避免启动事务中桌面任务被丢弃，并保留 Weston `Nice=-10` 优先级配置。
+36. **开机与运行日志清理**：`k40-desktop-prepare` 停止 guard 后补充 `systemctl reset-failed k40-fnos-guard.service`，避免桌面重启后 guard 残留 failed 状态；注释内建 zram 与未编译 raid456 的 modules-load 加载项；新增 `systemd-networkd-wait-online.service.d/10-k40-wait-online.conf`（`--any --timeout=5`、`TimeoutStartSec=15s`）保护其他机型不因 rawip/mhi 接口等待 120 秒。实机重启后 `systemctl is-system-running` 为 `running`、failed 单元为 0。
+37. **首次启动与系统完整性修复**：V3.0.0 包内恢复 `k40-fn-identity-fix`、`k40-ssh-keygen`、`k40-rmtfs-seed` 三个首次启动服务及启用软链；保留 `k40-appcenter-permfix`、四网 APN（含广电 `Broadnet`）、`k40-fnos-root` 标记与默认 `combo` 桌面启动模式。
 
-- `tools/adb.exe` 及 DLL；
-- `tools/arm64/busybox`、`precheck.sh`、`restore_rootfs.sh`、`write_boot.sh`。
+### 5. V3.0.0 镜像重制与保留内容
+
+38. **基于当前实机重新提取与 boot 重打包**：从 2026-12-28 运行中的 K40 fnOS 实机只读导出完整系统盘，在电脑副本完成清理、校验后重新制作 `fnos-rootfs.tar.gz`（约 2.8GB gzip / 约 7.0GB 解压）；通用 `boot-fnos-generic.img` 使用 V2.3.2 通用 initramfs/dtb 与 **#48 内核**重新打包，保留 Android boot v2 头关键字段 `header_size`、`dtb_size`、`dtb_addr`，并校验 kernel/ramdisk/DTB 一致性。
+39. **保留应用本体与默认配置**：桌面、终端、浏览器、截屏录屏、日历、通知、相册/媒体、QNN/AI、GPU 监控、UPS/温控/移动守卫、zram、USB 网络、SMB 自动共享等应用本体与依赖均保留；`trim.photos`、`trim.media` 预装应用本体；`ups-policy.json`、`thermal-policy.json`、`mobile-guard.json`、`smb-auto.json` 恢复通用默认配置。
+
+### 6. 包内组件
+
+- **`payload/boot-fnos-generic.img`**：Linux **7.2.2-alioth #48** 内核 + V2.3.2 通用 initramfs/dtb；initramfs 按 GPT `PARTLABEL=fnos_root` 查找根分区，不硬编码 `/dev/sda36`；保留隐藏 Android 第二 UFS LUN 逻辑、USB NCM/ACM 救援 shell、Venus、Adreno 650、ath11k Wi-Fi、蓝牙、音频/触控、快充、SDX55M 基带、lockless md bitmap 等已验证驱动/补丁。
+- **`payload/fnos-rootfs.tar.gz`**：清理后的 fnOS 系统快照（不包含 `/vol1` 个人文件/照片/应用数据与私有日志），内置 #47 新增内核模块、GPU 硬件渲染与桌面/终端/浏览器/截屏录屏/GPU 监控/电源与系统更新。
+- **`tools/` 与安装脚本**：`adb.exe` 及 DLL、`tools/arm64/busybox`、`precheck.sh`、`restore_rootfs.sh`、`write_boot.sh`、`安装飞牛.bat`、`安装飞牛.ps1`。
+- **`V3.0.0-更新说明.md` / `V3.0.0-下载与合并说明.txt`**。
+
+### 7. 关于第三方应用与相册 AI
+
+- **DDNS-GO、fygo-browser（浏览器）、迅雷**等后续安装的第三方应用不预装，刷机后需在飞牛应用中心重新安装；`fnos_vol` 分区不会被本包修改。
+- **相册 `trim.photos`、媒体 `trim.media` 已预装**应用本体，刷机后无需重装；GPU 加速所需 Adreno/Venus 固件、Mesa/Freedreno 与系统服务均已内置；全新 `/vol1` 存储池首次使用相册 AI 时，按提示在应用中心重新下载/安装相册 AI 模型即可恢复人脸/分类/CLIP 等能力（QNN 运行时与系统服务已在系统盘内置）。
 
 ---
 
@@ -135,9 +134,9 @@
 - 局域网访问：用手机当前局域网 IP 访问 `:5666` / `:5667`；可在路由器后台查看 IP。
 - 默认账号：`admin`；默认密码：`admin1234567891011`。首次登录后请修改密码。
 - 原机 WiFi 不会随包带入；进入系统后请自行连接你的 WiFi。
-- 移动网络：rootfs 不携带任何人的 IMEI/EFS；首次启动由 `k40-rmtfs-seed.service` 从本机 `modemst1/modemst2/fsg/fsc/mdm1m9kefs1/2/3` 分区读取到 `/var/lib/rmtfs`。MHI 枚举可能需要 20~90 秒，请耐心等待；若仍无服务，检查 SIM 卡并重启系统。
-- fnOS 授权文件与 machine-id 已重置，首次启动会自动生成唯一设备 ID；如页面提示激活/登录，请按页面提示操作。
-- AI 模型与大体积资源默认位于 `/vol1`；全新存储池需在应用中心重新安装/下载相册 AI 模型，QNN 运行时与系统服务已在系统盘内置。
+- 移动网络：rootfs 不携带任何人的 IMEI/EFS；首次启动由 `k40-rmtfs-seed.service` 从本机 `modemst1/modemst2/fsg/fsc/mdm1m9kefs1/2/3` 分区读取到 `/var/lib/rmtfs`。MHI 枚举可能需要 20~90 秒，请耐心等待。
+- fnOS 授权文件与 machine-id 已重置，首次启动自动生成唯一设备 ID；如页面提示激活/登录，请按页面提示操作。
+- AI 模型与大体积资源默认位于 `/vol1`；全新存储池需在应用中心重新下载/安装相册 AI 模型，QNN 运行时与系统服务已在系统盘内置。
 
 ---
 
@@ -164,8 +163,8 @@ fastboot reboot
 2. 仅适用于 K40/alioth；不要刷到其他机型。
 3. B 槽启动依赖 Recovery 组合键，正常开机可能进 fastboot。
 4. 移动网络/5G 在部分地区需要等待自愈或手动重启；属于社区移植限制。
-5. 手机长期插电做 NAS 时注意散热与电池安全；建议开启 UPS 充电上限/USB 直供并做好备份。
-6. 资源管理中进程“硬盘读写”列显示 0/- 属内核限制；CPU/GPU 功耗与频率随温度动态变化。
+5. 手机长期插电做 NAS 时注意散热与电池安全；建议开启 UPS 充电上限/USB 直供并做好数据备份。
+6. 温控 56°C 强制限制与 66°C 重启阈值、断电恢复等既有策略保留在包内，建议按需在实机验证。
 7. 刷机包不包含任何人的私人文件；请勿公开分享你自己的 EFS/基带备份、WiFi 密码或 SSH 私钥。
 8. 首次启动后建议修改默认密码并检查 fnOS 激活状态。
-9. V1.0.0、V2.1.0、V2.2.0 Release 及其附件保持不变；V2.3.2 为基于最新实机快照清理后的通用更新版刷机包（含 V2.3.1 修复、K40 触屏桌面、#44 内核与 NUT 稳定性修复）。
+9. V1.0.0、V2.1.0、V2.2.0、V2.3.2 Release 及其附件保持不变；V3.0.0 为基于 2026-12-28 最新实机快照清理后的通用更新版刷机包（含 #46/#47/#48 内核修复、K40 触屏桌面 GPU 渲染与完整更新、终端/浏览器/录屏、GPU 负载监控、性能/缓存优化与隐私清理强化）。

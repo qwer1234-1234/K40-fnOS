@@ -2,7 +2,9 @@
 
 This document describes the underlying flash-package support and everything installed by `K40-fnOS-allinone-fixes.bat`, including file locations and caveats.
 
-> **New in V2.3.2 (vs. V2.2.0)**: K40 touch desktop suite with volume-key boot gate, DRM DPMS screen-off and desktop-mode handoff in `k40-powerkey`, Linux 7.2.2-alioth #44 fixing the PM8150B charger overriding the userspace FCC limit, NUT charger-status debounce and 3-point median filtering, control-panel AI/monitor/scheduler/notification/perf/UPS-sync pages, `X-K40-Action-Token` auth, native `ssh.service` fix, USB-only SMB filtering and `www-patch` auto-restore. See [V2.3.2 release notes](V2.3.2-RELEASE.md) for details.
+> **New in V3.0.0 (vs. V2.3.2, latest)**: kernels up to Linux 7.2.2-alioth #48 (#46 charger re-enable and UPS hysteresis, #47 logging/performance stats and USB network driver extensions, #48 FT8756 touch fix); GPU-rendered desktop with 90/120 Hz; new Notes, Clock/Calendar (lunar calendar), Calculator, Clipboard, Transfer, Screenshot/Screen recording apps, improved browser, virtual keyboard/IME bridge, terminal keyboard fix, notification center and bottom navigation order setting; reduced polling, log/backup cleanup and a remade real-device image. See [V3.0.0 release notes](V3.0.0-RELEASE.md) for all 39 items and the #48 kernel source archive.
+>
+> **New in V2.3.2 (vs. V2.2.0, historical)**: K40 touch desktop suite with volume-key boot gate, DRM DPMS screen-off and desktop-mode handoff in `k40-powerkey`, Linux 7.2.2-alioth #44 fixing the PM8150B charger overriding the userspace FCC limit, NUT charger-status debounce and 3-point median filtering, control-panel AI/monitor/scheduler/notification/perf/UPS-sync pages, `X-K40-Action-Token` auth, native `ssh.service` fix, USB-only SMB filtering and `www-patch` auto-restore. See [V2.3.2 release notes](V2.3.2-RELEASE.md) for details.
 >
 > **New in V2.2.0 (vs. V2.1.0, historical)**: unified K40 Control Panel, NUT UPS fix with charging ±2% hold policy, weighted multi-sensor thermal guard, USB Type-C network/OTG mode manager (status check, rollback, boot restore), screen and 1–100% brightness control (default 20%), mobile network / traffic / SMS limitation notice, unified external-storage permissions and automatic SMB, backup/restore (7 auto backups + 3 pre-restore snapshots) and fnOS upgrade guard, systemd watchdog, abnormal reboot log, power-restore service recovery, and real-device snapshot privacy cleanup. See [V2.2.0 release notes](V2.2.0-RELEASE.md) for details.
 
@@ -12,7 +14,7 @@ This document describes the underlying flash-package support and everything inst
 
 ### Kernel and boot
 
-- Kernel: `Linux 7.2.2-alioth #44` (#44 fixes the PM8150B charger overriding the userspace FCC limit).
+- Kernel: `Linux 7.2.2-alioth #48` (#46 charger re-enable node and UPS hysteresis, #47 QRTR log downgrade/task stats/USB network driver extensions, #48 FT8756 touch driver fix).
 - Generic initramfs (`tools/init_fnos_generic.sh`):
   - Locates the fnOS root partition by GPT `PARTLABEL=fnos_root`, falling back to scanning ext4 partitions with fnOS markers.
   - Removes the Android secondary UFS LUN (`sde`) at boot so fnOS storage management does not auto-mount Android partitions.
