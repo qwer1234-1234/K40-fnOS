@@ -1,8 +1,8 @@
 # Redmi K40 (alioth) fnOS Generic Flash Package
 
 > Supported devices: Redmi K40 / K40 5G / POCO F3 / Mi 11X (codename **alioth**, Snapdragon 870)
-> Version: **V3.0.0** — freshly extracted read-only from the 2026-12-28 K40 fnOS and privacy-cleaned on a PC copy; all cumulative updates up to Linux 7.2.2-alioth #48, the GPU-rendered touch desktop, expanded desktop apps and new control-panel services are built in, **no BAT run required after flashing**.
-> Kernel: **Linux 7.2.2-alioth #48** (generic boot image + matching rootfs modules). The complete #48 kernel source archive is also uploaded with the Release.
+> Version: **V3.1.0** — freshly extracted read-only from the 2026-12-30 K40 fnOS and privacy-cleaned on a PC copy; all cumulative updates up to Linux 7.2.2-alioth #49, the GPU-rendered touch desktop, full Wi-Fi/mobile-network System Status, audio/media/thermal updates and new control-panel services are built in, **no BAT run required after flashing**.
+> Kernel: **Linux 7.2.2-alioth #49** (generic boot image + matching rootfs modules). The complete #49 kernel source archive is also uploaded with the Release.
 > Method: **Option 1** — restore the fnOS rootfs and write boot only. **No automatic partitioning, no formatting, `fnos_vol` untouched.**
 > Default login: `admin` / `admin1234567891011` — change it immediately.
 > Web UI: `http://<phone-ip>:5666` or `http://<phone-ip>:5667`
@@ -48,7 +48,7 @@ Notes:
 - **Slot A**: normal power-on usually boots fnOS. If it still enters Android, check the active slot.
 - **Slot B**: normal power-on may not load slot B. Power off, then hold **Volume Up + Power** to boot fnOS through Recovery. Use the same combo if it stops at fastboot.
 - First boot takes roughly 30 seconds to a few minutes. It generates a unique `device_id`/`machine_id`, SSH host keys and initializes modem data from the **phone's own partitions**; it also enables zram, power/UPS, thermal guard, desktop gate/control-panel services, console header, four-carrier APNs, app-center permission guards and QNN/AI services.
-- **Touch desktop boot (V3.0.0 / V2.3.2)**: default `/etc/k40-desktop/boot-mode=combo` keeps tty1 on the fnOS logo + IP/status screen. While the screen is on, press **Volume Up, Volume Up, Volume Down, Volume Down** within 3 seconds to start the touch desktop. Switch between `combo`, `auto` and `off` in desktop Settings → 桌面启动, the K40 Web control panel, or with `k40-desktop-mode set combo|auto|off`. No personal lock password is shipped; set one in desktop settings if needed.
+- **Touch desktop boot (V3.1.0 / V3.0.0 / V2.3.2)**: default `/etc/k40-desktop/boot-mode=combo` keeps tty1 on the fnOS logo + IP/status screen. While the screen is on, press **Volume Up, Volume Up, Volume Down, Volume Down** within 3 seconds to start the touch desktop. Switch between `combo`, `auto` and `off` in desktop Settings → 桌面启动, the K40 Web control panel, or with `k40-desktop-mode set combo|auto|off`. No personal lock password is shipped; set one in desktop settings if needed.
 - In fnOS Web UI, create a storage pool using the `fnos_vol` disk/partition. Once the pool exists, `k40-assemble-md.service` assembles the md array by `PARTLABEL=fnos_vol`.
 
 ---
@@ -57,7 +57,7 @@ Notes:
 
 ### Boot image `payload/boot-fnos-generic.img`
 
-- Linux **7.2.2-alioth #48** kernel and generic initramfs (#46 charger re-enable node and UPS charge hysteresis, #47 QRTR log downgrade/task stats/USB network drivers, #48 FT8756 touch driver fix).
+- Linux **7.2.2-alioth #49** kernel and generic initramfs (carries #46 charger re-enable node and UPS charge hysteresis, #47 QRTR log downgrade/task stats/USB network drivers, #48 FT8756 touch driver fix; #49 builds `gpio-shared-proxy` in and keeps the `speaker-amp` GPIO reset, fixing Arch Linux audio).
 - Initramfs locates root by GPT `PARTLABEL=fnos_root`; no hard-coded `/dev/sda36`.
 - Hides the secondary Android UFS LUN so fnOS storage management does not auto-mount Android partitions.
 - Keeps a USB NCM/ACM rescue shell.
@@ -73,6 +73,7 @@ Privacy-cleaned fnOS system snapshot from the current K40 (no `/vol1` personal f
 - Built-in V2.1.0 patches: power key, CPU/GPU/RAM display, UPS charge limits/direct supply, console header, app-center permission and Photos ACL guards, FN Connect fix + unique device ID, four-carrier APNs, zram swap, Chromium, QNN/AI face pipeline.
 - New in V2.2.0: K40 Control Panel with quick toggles and confirmations, NUT UPS (`qcom-battery`) registration, UPS policy with ±2% hold, low-battery shutdown and power-restore recovery hooks, weighted multi-sensor thermal guard, USB Type-C network/OTG manager with rollback and boot restore, default 20% brightness and 1–100% control, mobile network/traffic/SMS panel with SMS limitation notice, unified external-storage permissions and automatic SMB shares, config backup/restore (7 auto backups + 3 pre-restore snapshots) and fnOS upgrade guard, systemd watchdog (`/dev/watchdog0`, 30 s) and abnormal reboot log.
 - New in V2.3.2: K40 touch desktop suite (Weston + Chromium kiosk on tty1, app grid, recents, themes, settings, toggleable home chips with local IP, offline-pinyin 26-key CN/EN keyboard, pattern/6-digit PIN lock screen, `combo`/`auto`/`off` boot gate), DRM DPMS screen-off with `off_seq` pre-lock event and desktop-mode DRM release, Linux #44 PM8150B charger fix and NUT 15 s debounce + 3-point median filtering, control-panel AI acceleration/system monitor/diagnostics export/scheduler/notification center pages, CPU/GPU-only performance modes, UPS rule sync, `X-K40-Action-Token` auth on all POST actions, K40 logrotate and `upowerd` log filter, native `ssh.service` port-22 fix, USB-only SMB/storage filtering and `www-patch` auto-restore.
+- New in V3.1.0: kernel #49 built-in GPIO proxy fixes Arch Linux audio; System Status adds full Wi-Fi and mobile-network panels; 1.2 s Control Center long-press jump; unified CPU/GPU status; screenshot/recording floating bar draggable anywhere (pause/resume/stop), 1 s silent screenshot and 3 s record countdown; audio route init +6 dB; HEVC compatible transcode cache and Photos/Media/fnOS playback fixes; IME bridge for all child frames; 5V/2A 10W charger fix; thermal weights CPU 20%/GPU 20% and weighted thresholds 50/58/66°C with single-module thresholds lowered 5°C; 7-day transcode cache cleanup timer; app-center nperm shim and sudoers; rootfs re-extracted and cleaned from the 2026-12-30 device, generic boot repacked with #49 kernel.
 - New in V3.0.0: Weston on Mesa/freedreno GPU rendering + Chromium ANGLE GL/GPU rasterization/zero-copy, `repaint-window=1ms`/`Nice=-10`, **90/120 Hz** refresh setting, camera-cutout alignment, GPU usage sampler; 16-icon home grid, app drawer/global search, icon/Dock drag sorting and lock, Dock power button, **bottom navigation order setting**, upgraded control center; Notes, Clock/Calendar (lunar calendar), Calculator, Clipboard, Transfer, Screenshot/Screen recording apps; split-screen, browser improvements, virtual keyboard/IME bridge, terminal keyboard fix, notification center delete/clear, readability polish; polling/cache/log/backup cleanup; rootfs re-extracted and cleaned from the 2026-12-28 device, generic boot repacked with #48 kernel, all app binaries and generic defaults retained.
 - Cleaned: original Wi-Fi profiles/passwords, NetworkManager state, DDNS-GO/fygo-browser/Xunlei, FN Connect certificates/domains, trim license, SSH host keys, old device/machine IDs, Photos/media/PostgreSQL data, personal Samba shares, K40 panel backup records and SMS/traffic/thermal/UPS state, desktop Chromium profiles/lock passwords, all temporary `k40-battery-audit-*` monitor scripts/services/data, QNN experiment libraries and test samples, logs/caches. Generic defaults remain (brightness 20%, charge 70–80%, thermal policy, auto SMB, mobile guard with empty Webhook, desktop boot-mode combo).
 - On first boot, identity files, SSH keys and `/var/lib/rmtfs` are regenerated from the local device.
@@ -134,5 +135,5 @@ fastboot reboot
 6. Process disk read/write showing 0/- is a kernel limitation; CPU/GPU frequencies and power vary with temperature.
 7. The package contains no one's personal files. Never publish your own EFS/modem backup, Wi-Fi password or SSH private key.
 8. Change the default password and check fnOS activation after first boot.
-9. Battery/UPS audit scripts (`k40-battery-audit-*`) are not included in V3.0.0; deploy them separately only when needed.
-10. V1.0.0, V2.1.0, V2.2.0 and V2.3.2 Releases and assets remain unchanged; V3.0.0 is a cleaned generic update based on the 2026-12-28 real-device snapshot and Linux 7.2.2-alioth #48.
+9. Battery/UPS audit scripts (`k40-battery-audit-*`) are not included in V3.1.0; deploy them separately only when needed.
+10. V1.0.0, V2.1.0, V2.2.0, V2.3.2 and V3.0.0 Releases and assets remain unchanged; V3.1.0 is a cleaned generic update based on the 2026-12-30 real-device snapshot and Linux 7.2.2-alioth #49.

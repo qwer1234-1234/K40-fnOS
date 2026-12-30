@@ -8,7 +8,7 @@ Read this before flashing. This is an unofficial community port, not a product s
 
 - **Only for Redmi K40 / K40 5G / POCO F3 / Mi 11X (alioth, Snapdragon 870).**
 - Bootloader must be unlocked; TWRP Recovery with ADB is required.
-- Tested with fnOS **1.2.1011** and **Linux 7.2.2-alioth #48**.
+- Tested with fnOS **1.2.1011** and **Linux 7.2.2-alioth #49**.
 - Other fnOS versions may change frontend asset names/hashes, service paths or APIs. Re-check compatibility after upgrades and back up first.
 - Hardware revisions may differ slightly in display, touch, sensors or RF calibration; not every peripheral is guaranteed on every unit.
 
@@ -23,7 +23,7 @@ Read this before flashing. This is an unofficial community port, not a product s
 - GPT `PARTLABEL` names must match exactly.
 - The target slot (`boot_a` or `boot_b`) is overwritten. The installer backs up the original image first, but verify the backup exists.
 - Existing contents of `fnos_root` are erased; `/vol1` user data is not migrated automatically.
-- Do not unplug USB while ~2.1 GiB rootfs streams. A failed restore may require rerunning the installer.
+- Do not unplug USB while ~2.8 GiB rootfs streams. A failed restore may require rerunning the installer.
 - The installer does not write radio partitions, but uses this phone's own modem data. Never overwrite with another device's EFS backup.
 
 ---

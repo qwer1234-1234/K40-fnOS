@@ -2,7 +2,30 @@
 
 发布附件均为本仓库构建产物。下载后请核对 SHA256；合并后的 ZIP 与整体 ZIP 的 SHA256 一致。
 
-## V3.0.0（最新版本）
+## V3.1.0（最新版本）
+
+| 文件 | 大小（bytes） | SHA256 |
+|---|---:|---|
+| `K40-fnOS-V3.1.0-flashpkg.zip.001` | 1,992,294,400 | `83f295ba997f2432d91fd07f761369d0c6bc35270bc1408a413ac0824954905f` |
+| `K40-fnOS-V3.1.0-flashpkg.zip.002` | 841,530,481 | `be52505853b94133c2ed954573320ccc4049f358ad191d007835493c9feb31c7` |
+| 合并后 `K40-fnOS-V3.1.0-flashpkg.zip` | 2,833,824,881 | `92b0fefbd47879ac20e27e2f1e594d010ac6b25095a5abaebba95b5004496460` |
+| `K40-fnOS-V3.1.0-kernel-source-7.2.2-alioth-49.tar.gz` | 278,545,893 | `9fb41ba4e4f439176028fc5013e0b53d3692139e45fe78ea8ffdaa32ea8a1dd2` |
+| `payload/fnos-rootfs.tar.gz`（V3.1.0 包内） | 2,817,567,866 | `92de63aa3a03388871334ca4ab7f30f58730ecf64231aa615f3af9734421e4ea` |
+| `payload/boot-fnos-generic.img`（V3.1.0 包内，#49 内核） | 67,518,464 | `39373569d8d9eb2f142594b4266111c5b1964166dade9676e49f880c25bbdb23` |
+| `payload/checksums.sha256`（V3.1.0 包内） | 173 | `bf9add2be08ac4886bbdddabd90c154894433c9aa74ff4be753928c913dab8bc` |
+| `SHA256SUMS.txt` | 412 | `30c744f08ca2cc6c2a5cff16fdfdb730d9ef637ce93417566118c0b16954cb6a` |
+
+合并命令（Windows CMD）：
+
+```bat
+copy /b K40-fnOS-V3.1.0-flashpkg.zip.001 + K40-fnOS-V3.1.0-flashpkg.zip.002 K40-fnOS-V3.1.0-flashpkg.zip
+```
+
+V3.1.0 基于 2026-12-30 当前 K40 实机 fnOS 重新只读提取、在电脑副本清理个人数据后制作，内置到 Linux 7.2.2-alioth #49 的全部累计更新：内核 #49（GPIO 代理内建、修复 Arch Linux 声卡丢失）、系统状态 Wi-Fi/移动网络、控制中心长按 1.2 秒跳转、CPU/GPU 状态统一、截屏/录屏悬浮条、音频 +6dB、本地兼容转码与相册/影视/飞牛 fnOS 播放修复、全应用输入法修复、10W 充电修复、温控权重与阈值调整、转码缓存 7 天定时清理等；刷机后无需运行 BAT。详见 [V3.1.0 发布说明](V3.1.0-RELEASE.md)。
+
+V3.1.0 Release 同时上传 **#49 内核源码包** `K40-fnOS-V3.1.0-kernel-source-7.2.2-alioth-49.tar.gz`，包含完整 Linux 7.2.2-alioth 源码、最终 `.config` 与 `config-7.2.2-alioth-49`（两者一致）、`README-内核源码说明.txt` 与 `K40-patches-v3/` 9 个补丁/配套归档。WSL 阶段 1/2/3 验证全部通过。
+
+## V3.0.0（历史版本）
 
 | 文件 | 大小（bytes） | SHA256 |
 |---|---:|---|
