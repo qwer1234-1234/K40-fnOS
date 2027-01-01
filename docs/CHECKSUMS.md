@@ -2,7 +2,34 @@
 
 发布附件均为本仓库构建产物。下载后请核对 SHA256；合并后的 ZIP 与整体 ZIP 的 SHA256 一致。
 
-## V3.1.0（最新版本）
+## V3.2.0（最新版本）
+
+| 文件 | 大小（bytes） | SHA256 |
+|---|---:|---|
+| `K40-fnOS-V3.2.0-flashpkg.zip.001` | 1,992,294,400 | `48e20b5178a5dc76e473d03489f50b754188f37f4a2573b0001d3e94eecbbfe1` |
+| `K40-fnOS-V3.2.0-flashpkg.zip.002` | 1,652,033,611 | `4f195a2dd291435b70c595826f74358276815a297ccd08233376bc8f0e125634` |
+| 合并后 `K40-fnOS-V3.2.0-flashpkg.zip` | 3,644,328,011 | `0544c3f25ecc3c465954b745fa700ee90870c80f1bda078ac14423392e7af904` |
+| `K40-fnOS-V3.2.0-kernel-source-7.2.2-alioth-16.tar.gz` | 273,084,809 | `0b0bc0d837b9cbe1dbef6fd05e1d5fe1f6010676342543aec2be78c2c610d40a` |
+| `payload/fnos-rootfs.tar.gz`（V3.2.0 包内） | 3,566,699,703 | `d9f4fe128e2f39c0d67c1ace8b53711514019d4e817315db57ec254765c0efb5` |
+| `payload/boot-fnos-generic.img`（V3.2.0 包内，#16 内核） | 67,944,448 | `1f282da811e87971d3bf79db74710850903e46beb580c92d6507e700986a2462` |
+| `payload/checksums.sha256`（V3.2.0 包内） | 173 | `4b3f3ad4b3c06234c77d9c40e36cbadcef7a3f65d8083169a7444c6315c3b86d` |
+| `SHA256SUMS.txt` | 770 | `4a14f676b159656b1831afafaaba3b2859ae966b967fb4eb884c593cb6705f8d` |
+| `刷机说明.md`（最新修订版） | 12,187 | `1e84cba55d97ca73d813095d7de24486b4fd87e73e24ddbf59fc3c99cc7c07ba` |
+| `V3.2.0-更新说明.md` | 13,401 | `5b08409b10d4e5a1e605c83cbfec2e38ba17184627c4971644e28816eb73b3bd` |
+| `关键功能实现路径说明.md` | 54,497 | `190c3ad668fdcb449e58929da7df34f9381ba2138d9b94853bf457d6982797b1` |
+| `V3.2.0-下载与合并说明.txt` | 2,199 | `2e829a278215e38a7b128b5e6215c038fd0881dfbd473d0b5ae7a704e01fedcc` |
+
+合并命令（Windows CMD）：
+
+```bat
+copy /b K40-fnOS-V3.2.0-flashpkg.zip.001 + K40-fnOS-V3.2.0-flashpkg.zip.002 K40-fnOS-V3.2.0-flashpkg.zip
+```
+
+V3.2.0 基于 2027-01-01 当前 K40 实机 fnOS 只读提取、在电脑副本清理个人数据后制作，内置到 Linux 7.2.2-alioth #16 的全部累计更新：内核 #16（Issue #5 写回修复）、OTG 切换、四路摄像头与桌面相机、电话/短信与双向通话/短信、呼叫音频与 IMSD、GPS 双通道定位、NFC、传感器、Venus 转码加固、NPU 核验、nmbd 超时修复、第三方应用保留并清空数据等；刷机后无需运行 BAT。详见 [V3.2.0 发布说明](V3.2.0-RELEASE.md) 与 [关键功能实现路径说明](V3.2.0-IMPLEMENTATION.md)。
+
+V3.2.0 Release 同时上传 **#16 内核源码包** `K40-fnOS-V3.2.0-kernel-source-7.2.2-alioth-16.tar.gz`，包含完整 Linux 7.2.2-alioth 源码、最终 `.config` 与 `config-7.2.2-alioth-16`（两者一致）、`README-内核源码说明.txt` 与 `K40-patches-v3/`（含 #16 Issue #5 写回修复与 OTG DTS 补丁）。WSL 静态验证 PASS=234 / FAIL=0 / WARN=1，发布目录 SHA256SUMS 7/7 校验通过。
+
+## V3.1.0（历史版本）
 
 | 文件 | 大小（bytes） | SHA256 |
 |---|---:|---|

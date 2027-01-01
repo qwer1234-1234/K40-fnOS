@@ -1,0 +1,16 @@
+Redmi K40 / alioth 飞牛 fnOS V3.2.0 通用刷机包（分卷压缩包说明）
+
+1. 本目录是已解压好的完整刷机包，可直接运行 `安装飞牛.bat`（或 `安装飞牛.ps1`）。
+2. 如果下载的是 GitHub Release 分卷：
+   - K40-fnOS-V3.2.0-flashpkg.zip.001
+   - K40-fnOS-V3.2.0-flashpkg.zip.002
+   请把两个分卷放在同一目录，然后任选一种方式合并/解压：
+   - Windows CMD：copy /b K40-fnOS-V3.2.0-flashpkg.zip.001 + K40-fnOS-V3.2.0-flashpkg.zip.002 K40-fnOS-V3.2.0-flashpkg.zip
+   - 或直接使用 7-Zip / WinRAR 打开 .001 分卷并解压。
+3. 校验：发布目录的 `SHA256SUMS.txt` 列出合并后的 zip、两个分卷、内核源码包和包内 payload 的 SHA256；解压后的刷机包根目录 `SHA256SUMS.txt` 列出 payload 关键文件（`payload/checksums.sha256` 内容相同，安装脚本会自动校验）。
+   Windows 可用 `certutil -hashfile 文件名 SHA256` 计算；Linux/WSL 可用 `sha256sum 文件名`。
+4. 刷机前请阅读 `刷机说明.md`、`V3.2.0-更新说明.md` 与 `关键功能实现路径说明.md`；需要 TWRP 中已存在 ext4 的 `fnos_root` 分区，且 `fnos_vol` 不会被本包修改。
+5. 本包为通用 fnos_root 布局，不能直接刷回当前实机 `sda36[/var/lib/fnos/rootfs]`（PARTLABEL=linux / kupfer_root）布局。
+6. 本包随系统盘保留 DDNS-GO、fygo-browser（浏览器）、迅雷（xunlei）三个第三方应用本体，但已清空应用内全部个人数据/配置；应用自包含在 `/usr/local/apps/@app*`，不依赖 `/vol1`。系统相册/媒体、K40 触屏桌面、终端、桌面浏览器、四摄相机、电话/短信、GPS、NFC、传感器等已内置。
+7. 内核源码包（独立附件）：`K40-fnOS-V3.2.0-kernel-source-7.2.2-alioth-16.tar.gz`，对应 Linux 7.2.2-alioth #16，包含完整源码、`.config` 与 `K40-patches-v3/`（含 #16 Issue #5 写回修复、OTG 设备树补丁及 #46~#49 历史补丁）。
+8. 刷机后首次启动会自动生成唯一 device_id / machine_id 与 SSH 主机密钥，并从本机 modem 分区读取基带数据到 `/var/lib/rmtfs`；默认登录 `admin / admin1234567891011`，首次登录后请立即修改。

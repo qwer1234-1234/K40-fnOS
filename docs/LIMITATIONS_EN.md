@@ -2,13 +2,20 @@
 
 Read this before flashing. This is an unofficial community port, not a product supported by Xiaomi or fnOS.
 
+## V3.2.0 additional notes
+
+- **Cameras**: all four lenses use mainline V4L2/CAMSS + libcamera soft ISP; the preview targets 30 fps and actual frame rate varies with ambient light and browser decode load. The camera is released when leaving the Camera app or after 25 s idle. For a lens issue check `/var/log/k40-cam-stream-<key>.log` and `dmesg`.
+- **GPS**: no fix indoors or without satellite visibility is normal; when location is disabled `/location` returns `enabled=false` and gpsd emits no TPV. Third-party apps can use `127.0.0.1:2947` or `/run/gpsd.sock`.
+- **Call audio**: voice is handled natively by q6voice/CS-Voice and depends on `k40-voice-audio` running during calls; check `/var/log/k40-voice-audio.log` on failure.
+- **Venus transcoding**: do not restart `mediasrv` while a Venus worker still holds `/dev/video14/15`; repeatedly closing/reopening 4K transcode sessions may trigger the firmware watchdog. Prefer a single stream until playback ends, or fall back to `k40-mediasrv-hevcsoft.so`.
+
 ---
 
 ## 1. Device & Version Compatibility
 
 - **Only for Redmi K40 / K40 5G / POCO F3 / Mi 11X (alioth, Snapdragon 870).**
 - Bootloader must be unlocked; TWRP Recovery with ADB is required.
-- Tested with fnOS **1.2.1011** and **Linux 7.2.2-alioth #49**.
+- Tested with fnOS **1.2.1011** and **Linux 7.2.2-alioth #16**.
 - Other fnOS versions may change frontend asset names/hashes, service paths or APIs. Re-check compatibility after upgrades and back up first.
 - Hardware revisions may differ slightly in display, touch, sensors or RF calibration; not every peripheral is guaranteed on every unit.
 

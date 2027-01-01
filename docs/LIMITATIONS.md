@@ -2,13 +2,20 @@
 
 请在刷机前完整阅读。本项目是非官方社区移植，不是小米或 fnOS 官方支持的产品。
 
+## V3.2.0 补充注意事项
+
+- **摄像头**：四路均使用主线 V4L2/CAMSS + libcamera 软 ISP，预览目标 30fps，实际帧率随环境亮度与浏览器解码负载波动；离开相机 App 或空闲 25 秒自动释放摄像头。若某路异常，可查看 `/var/log/k40-cam-stream-<key>.log` 与 `dmesg`。
+- **GPS 定位**：室内或无卫星信号时无 fix 属正常；定位关闭后 `/location` 返回 `enabled=false`、gpsd 不输出 TPV。第三方应用通过 `127.0.0.1:2947` 或 `/run/gpsd.sock` 读取。
+- **通话音频**：语音由系统 q6voice/CS-Voice 直接处理，依赖 `k40-voice-audio` 在通话期间运行；异常时查看 `/var/log/k40-voice-audio.log`。
+- **Venus 转码**：不要在一路 Venus worker 仍持有 `/dev/video14/15` 时重启 `mediasrv`；频繁关闭/重开 4K 转码会话可能触发固件 watchdog，建议单路播放并等待播放结束，必要时回退软件兜底库 `k40-mediasrv-hevcsoft.so`。
+
 ---
 
 ## 一、设备与版本兼容性
 
 - **仅适用于 Redmi K40 / K40 5G / POCO F3 / Mi 11X（代号 alioth，骁龙 870）**。
 - 需要已解锁 Bootloader，并能进入 TWRP Recovery 使用 ADB。
-- 已验证环境：fnOS **1.2.1011**、内核 **Linux 7.2.2-alioth #49**。
+- 已验证环境：fnOS **1.2.1011**、内核 **Linux 7.2.2-alioth #16**。
 - 其他 fnOS 版本可能更改前端资源名/哈希、服务路径或 API，BAT 不一定适用；升级后请先查看新版本说明并备份。
 - 不同批次的 alioth 屏幕、触摸、传感器或射频校准可能略有差异，无法保证每台机器所有外设行为完全一致。
 

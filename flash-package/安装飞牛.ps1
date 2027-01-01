@@ -1,5 +1,5 @@
 ﻿# -*- coding: utf-8 -*-
-# Redmi K40 (alioth) fnOS V3.1.0 installer - Option 1 (no partitioning / no formatting)
+# Redmi K40 (alioth) fnOS V3.2.0 installer - Option 1 (no partitioning / no formatting)
 # Restores rootfs onto a pre-created ext4 partition PARTLABEL=fnos_root,
 # writes generic fnOS boot image to chosen A/B slot, leaves fnos_vol untouched.
 $ErrorActionPreference = 'Stop'
@@ -40,7 +40,7 @@ function Parse-KeyValues([string]$text) {
 }
 
 Write-Host "============================================================" -ForegroundColor Cyan
-Write-Host " Redmi K40 (alioth) fnOS V3.1.0 完整刷机包（方案 1：不自动分区、不格式化）" -ForegroundColor Cyan
+Write-Host " Redmi K40 (alioth) fnOS V3.2.0 完整刷机包（方案 1：不自动分区、不格式化）" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
 Write-Host ""
 Write-Host "本脚本只做三件事："
@@ -132,7 +132,7 @@ $rootGib = 0.0; $volGib = 0.0
 if ($pc['ROOT_SECTORS']) { $rootGib = [math]::Round(([double]$pc['ROOT_SECTORS'] * 512) / 1GB, 2) }
 if ($pc['VOL_SECTORS'])  { $volGib  = [math]::Round(([double]$pc['VOL_SECTORS']  * 512) / 1GB, 2) }
 if ($rootGib -lt 12.0) {
-    Fail ("fnos_root 容量仅 {0} GiB，不足以容纳当前 fnOS 系统（约 8GB 文件，建议 >= 24 GiB）。请扩容 fnos_root 后重试。" -f $rootGib)
+    Fail ("fnos_root 容量仅 {0} GiB，不足以容纳当前 fnOS 系统（约 9.3GB 文件，建议 >= 24 GiB）。请扩容 fnos_root 后重试。" -f $rootGib)
 }
 if ($rootGib -lt 24.0) {
     Write-Host ("  警告：fnos_root 为 {0} GiB，可安装但空间偏紧；建议 >= 24 GiB。" -f $rootGib) -ForegroundColor Yellow
@@ -194,7 +194,7 @@ try {
 } catch {}
 Write-Host "  备份已保存：$bdir"
 
-Write-Host "`n[6/7] 恢复 fnOS rootfs（约 2.8GB，通过 USB 流式传输，请勿断开数据线）..."
+Write-Host "`n[6/7] 恢复 fnOS rootfs（约 3.6GB，通过 USB 流式传输，请勿断开数据线）..."
 Write-Host "  先推送启动镜像到手机 /tmp ..."
 $r = Invoke-Adb @('push', $BootImage, '/tmp/k40-boot-fnos.img')
 if ($r.Code -ne 0) { Fail "推送 boot 镜像失败：$($r.Out)" }
@@ -275,7 +275,7 @@ if ($slot -eq 'B') {
 Write-Host ""
 Write-Host "首次启动需要约 30 秒到系统；进入后请在浏览器访问 http://<手机IP>:5666 或 :5667。"
 Write-Host "默认登录账号：admin，默认密码：admin1234567891011（首次登录后请立即修改）。"
-Write-Host "  已在安装包内内置全部修复（#49 内核与 GPIO 代理内建、触摸驱动、电源键、UPS 充电策略、GPU 负载监控、桌面/终端、Wi-Fi/移动网络、兼容转码、输入法、四网 APN、zram、相册权限守护、QNN/AI 加速等），无需再运行 BAT。"
+Write-Host "  已在安装包内内置全部修复（#16 内核与 Issue #5 写回修复、OTG、四路摄像头、GPS、NFC、电话/短信、通话音频、传感器/自动亮度/旋转、Venus 硬件转码、NPU、GPU 监控、桌面/终端、Wi-Fi/移动网络、兼容转码、输入法、四网 APN、zram、相册权限守护等），无需再运行 BAT。"
 Write-Host "进入飞牛后，在【存储空间】里使用 fnos_vol 分区创建存储池即可；本安装包没有预先格式化它。"
 Write-Host "如果启动异常，可用 TWRP 把备份的 boot_$slot.before.img 写回 $bootDev。"
 Write-Host ""

@@ -2,7 +2,9 @@
 
 This document describes the underlying flash-package support and everything installed by `K40-fnOS-allinone-fixes.bat`, including file locations and caveats.
 
-> **New in V3.1.0 (vs. V3.0.0, latest)**: kernel upgraded to Linux 7.2.2-alioth #49 (`gpio-shared-proxy` built in, `speaker-amp` GPIO reset preserved, fixing Arch Linux audio); full Wi-Fi/mobile-network panels in System Status and 1.2 s Control Center long-press jump; unified CPU/GPU status with usage and integer temperature; translucent screenshot/recording floating bar with 1 s/3 s timing; audio route init and +6 dB gain; HEVC compatible transcoding cache and playback fixes for Photos/Media/fnOS apps; input-method bridge for all child frames; 5V/2A 10W charger fix; thermal weights/thresholds; 7-day transcode cache cleanup, app-center nperm shim and sudoers. See [V3.1.0 release notes](V3.1.0-RELEASE.md) for all 30 items and the #49 kernel source archive.
+> **New in V3.2.0 (vs. V3.1.0, latest)**: kernel #16 integrates the Issue #5 writeback fixes (jbd2 checkpoint, ufshcd, md-llbitmap) and restores USB OTG role switching; four cameras IMX582/S5K3T2/S5K5E9/IMX355 with DW9800 autofocus and a desktop Camera app (libcamera soft ISP, persistent streaming, live preview/four-lens switching/autofocus); desktop Phone/SMS apps, two-way call audio (`k40-voice-audio` + q6voice/CS-Voice + `k40_imsd.py` IMS bearer); dual-channel GPS (`/location` JSON + `k40-gps-bridge` → gpsd); NFC (NXP SN100T) and ambient-light/rotation sensors; hardened Venus transcoding `k40-venc-fix.so` v2; `nmbd` boot-timeout fix; third-party apps retained with cleared data and self-contained under `/usr/local/apps/@app*`. See [V3.2.0 release notes](V3.2.0-RELEASE.md) and [implementation guide](V3.2.0-IMPLEMENTATION.md).
+>
+> **New in V3.1.0 (vs. V3.0.0, historical)**: kernel upgraded to Linux 7.2.2-alioth #49 (`gpio-shared-proxy` built in, `speaker-amp` GPIO reset preserved, fixing Arch Linux audio); full Wi-Fi/mobile-network panels in System Status and 1.2 s Control Center long-press jump; unified CPU/GPU status with usage and integer temperature; translucent screenshot/recording floating bar with 1 s/3 s timing; audio route init and +6 dB gain; HEVC compatible transcoding cache and playback fixes for Photos/Media/fnOS apps; input-method bridge for all child frames; 5V/2A 10W charger fix; thermal weights/thresholds; 7-day transcode cache cleanup, app-center nperm shim and sudoers. See [V3.1.0 release notes](V3.1.0-RELEASE.md) for all 30 items and the #49 kernel source archive.
 >
 > **New in V3.0.0 (vs. V2.3.2, historical)**: kernels up to Linux 7.2.2-alioth #48 (#46 charger re-enable and UPS hysteresis, #47 logging/performance stats and USB network driver extensions, #48 FT8756 touch fix); GPU-rendered desktop with 90/120 Hz; new Notes, Clock/Calendar (lunar calendar), Calculator, Clipboard, Transfer, Screenshot/Screen recording apps, improved browser, virtual keyboard/IME bridge, terminal keyboard fix, notification center and bottom navigation order setting; reduced polling, log/backup cleanup and a remade real-device image. See [V3.0.0 release notes](V3.0.0-RELEASE.md) for all 39 items and the #48 kernel source archive.
 >
@@ -16,7 +18,7 @@ This document describes the underlying flash-package support and everything inst
 
 ### Kernel and boot
 
-- Kernel: `Linux 7.2.2-alioth #49` (carries #46 charger re-enable node and UPS hysteresis, #47 QRTR log downgrade/task stats/USB network driver extensions, #48 FT8756 touch driver fix; #49 sets `CONFIG_GPIO_SHARED_PROXY=y` to build the GPIO proxy in and keeps `speaker-amp@40/41` `reset-gpios = <&tlmm 114 GPIO_ACTIVE_HIGH>`, fixing Arch Linux audio).
+- Kernel: `Linux 7.2.2-alioth #16` (#16 builds on #49 and integrates Issue #5 writeback fixes: jbd2 checkpoint `nr_to_scan` scanning, ufshcd `TASK_UNINTERRUPTIBLE` before waiting, md-llbitmap timeout `wake_up()`; DTS restores USB OTG `dr_mode="otg"; usb-role-switch` and syncs camera/sensor/NFC nodes; inherits #46 charger re-enable node and UPS hysteresis, #47 QRTR log downgrade/task stats/USB network extensions, #48 FT8756 touch fix, #49 `CONFIG_GPIO_SHARED_PROXY=y` built-in GPIO proxy and `speaker-amp@40/41` `reset-gpios = <&tlmm 114 GPIO_ACTIVE_HIGH>`).
 - Generic initramfs (`tools/init_fnos_generic.sh`):
   - Locates the fnOS root partition by GPT `PARTLABEL=fnos_root`, falling back to scanning ext4 partitions with fnOS markers.
   - Removes the Android secondary UFS LUN (`sde`) at boot so fnOS storage management does not auto-mount Android partitions.
@@ -32,6 +34,8 @@ This document describes the underlying flash-package support and everything inst
 | ath11k / QCA6390 | Wi-Fi and Bluetooth firmware/drivers |
 | MHI / ESOC / mhi_wwan / rmtfs | SDX55M modem bring-up, remote EFS, QMI channels |
 | Audio / touch / fast charging / USB | Daily use and USB networking |
+| Cameras (CAMSS/CCI/CSIPHY + IMX582/DW9800/S5K3T2/S5K5E9/IMX355) | Four-camera capture, VCM autofocus and libcamera soft-ISP preview |
+| NFC (nxp-nci / nxp-nci_i2c / nci) | NXP SN100T NCI controller (i2c-0 @ 0x28) |
 
 ### fnOS services
 

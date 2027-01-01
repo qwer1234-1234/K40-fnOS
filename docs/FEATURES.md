@@ -2,7 +2,9 @@
 
 本文说明刷机包底层做了什么，以及 `K40-fnOS-allinone-fixes.bat` 安装的全部功能、文件位置和注意事项。
 
-> **V3.1.0 新增（相对 V3.0.0，最新）**：内核升级至 Linux 7.2.2-alioth #49（`gpio-shared-proxy` 内建、保留 `speaker-amp` GPIO reset，修复 Arch Linux 声卡丢失）；系统状态新增完整 Wi-Fi/移动网络板块，控制中心长按 1.2 秒跳转；CPU/GPU 状态统一显示占用与整数温度；截屏/录屏半透明悬浮条与 1 秒/3 秒时序；音频路由初始化与 +6dB 增益；HEVC 兼容转码缓存及相册/影视/飞牛 fnOS 多应用播放修复、全应用输入法桥接修复；5V/2A 10W 充电修复；温控权重与阈值调整；转码缓存 7 天定时清理、应用中心 nperm shim 与 sudoers。完整 30 条说明与 #49 内核源码包见 [V3.1.0 发布说明](V3.1.0-RELEASE.md)。
+> **V3.2.0 新增（相对 V3.1.0，最新）**：内核 #16 集成 Issue #5 写回路径修复（jbd2 checkpoint、ufshcd、md-llbitmap）并恢复 OTG 模式切换；四路摄像头 IMX582/S5K3T2/S5K5E9/IMX355 + DW9800 自动对焦与桌面相机（libcamera 软 ISP、常驻取流、实时预览/四摄切换/对焦）；桌面电话/短信与双向通话语音（`k40-voice-audio` + q6voice/CS-Voice + `k40_imsd.py` IMS 承载）；GPS 定位双通道（`/location` JSON + `k40-gps-bridge` → gpsd）；NFC（NXP SN100T）与传感器自动亮度/旋转；Venus 硬件转码 `k40-venc-fix.so` v2 加固；`nmbd` 开机超时修复；第三方应用本体保留并清空数据、自包含到 `/usr/local/apps/@app*`。完整 16 条说明、关键实现路径与 #16 内核源码包见 [V3.2.0 发布说明](V3.2.0-RELEASE.md) 与 [关键功能实现路径说明](V3.2.0-IMPLEMENTATION.md)。
+>
+> **V3.1.0 新增（相对 V3.0.0，历史）**：内核升级至 Linux 7.2.2-alioth #49（`gpio-shared-proxy` 内建、保留 `speaker-amp` GPIO reset，修复 Arch Linux 声卡丢失）；系统状态新增完整 Wi-Fi/移动网络板块，控制中心长按 1.2 秒跳转；CPU/GPU 状态统一显示占用与整数温度；截屏/录屏半透明悬浮条与 1 秒/3 秒时序；音频路由初始化与 +6dB 增益；HEVC 兼容转码缓存及相册/影视/飞牛 fnOS 多应用播放修复、全应用输入法桥接修复；5V/2A 10W 充电修复；温控权重与阈值调整；转码缓存 7 天定时清理、应用中心 nperm shim 与 sudoers。完整 30 条说明与 #49 内核源码包见 [V3.1.0 发布说明](V3.1.0-RELEASE.md)。
 >
 > **V3.0.0 新增（相对 V2.3.2，历史）**：内核累计升级至 Linux 7.2.2-alioth #48（#46 充电再使能与 UPS 滞回、#47 日志/性能统计与 USB 网卡驱动扩展、#48 FT8756 触摸修复）；桌面切换 GPU 硬件渲染并支持 90/120Hz；新增便签、时钟/日历（农历/万年历）、计算器、剪贴板、传输任务、截屏录屏应用，完善浏览器、虚拟键盘/输入法桥接、终端键盘修复、通知中心与底部导航栏顺序设置；轮询降载、日志/备份清理与实机镜像重制。完整 39 条说明与 #48 内核源码包见 [V3.0.0 发布说明](V3.0.0-RELEASE.md)。
 >
@@ -16,7 +18,7 @@
 
 ### 1. 内核与启动
 
-- 内核：`Linux 7.2.2-alioth #49`（延续 #46 充电再使能节点与 UPS 滞回、#47 QRTR 日志降级/任务统计/USB 网卡驱动扩展、#48 FT8756 触摸驱动修复；#49 将 `CONFIG_GPIO_SHARED_PROXY` 改为 `=y` 内建 GPIO 代理，并保留 `speaker-amp@40/41` 的 `reset-gpios = <&tlmm 114 GPIO_ACTIVE_HIGH>`，修复 Arch Linux 声卡丢失），设备树基于 alioth 实际硬件。
+- 内核：`Linux 7.2.2-alioth #16`（#16 在 #49 基础上集成 Issue #5 写回路径修复：jbd2 checkpoint 按 `nr_to_scan` 扫描、ufshcd 等待前 `TASK_UNINTERRUPTIBLE`、md-llbitmap 超时 `wake_up()`；DTS 恢复 OTG `dr_mode="otg"; usb-role-switch` 并同步四摄/传感器/NFC 节点；延续 #46 充电再使能与 UPS 滞回、#47 日志/任务统计/USB 网卡扩展、#48 FT8756 触摸修复、#49 `CONFIG_GPIO_SHARED_PROXY=y` 内建 GPIO 代理与 `speaker-amp@40/41` 的 `reset-gpios = <&tlmm 114 GPIO_ACTIVE_HIGH>`），设备树基于 alioth 实际硬件。
 - 通用 initramfs（`tools/init_fnos_generic.sh`）：
   - 通过 GPT `PARTLABEL=fnos_root` 查找 fnOS 根分区，找不到时扫描带 fnOS 标记的 ext4 分区；
   - 启动时删除 Android 第二 UFS LUN（`sde`），避免 fnOS 存储管理误挂 Android 分区；
@@ -31,6 +33,8 @@
 | ath11k / QCA6390 | Wi-Fi 与蓝牙固件/驱动 |
 | MHI / ESOC / mhi_wwan / rmtfs | SDX55M 基带启动、远程 EFS、QMI 通道 |
 | 音频 / 触控 / 快充 / USB | 日常使用与 USB 网络 |
+| 摄像头（CAMSS/CCI/CSIPHY + IMX582/DW9800/S5K3T2/S5K5E9/IMX355） | 四路摄像头取帧、VCM 自动对焦与 libcamera 软 ISP 预览 |
+| NFC（nxp-nci / nxp-nci_i2c / nci） | NXP SN100T NCI 控制器（i2c-0 @ 0x28） |
 
 ### 2. fnOS 服务与启动优化
 
