@@ -6,6 +6,7 @@ An unofficial community port of **fnOS (Feiniu NAS OS)** for **Redmi K40 / K40 5
 
 - **V3.2.0 full flash package (latest)**: freshly extracted read-only from the K40's fnOS on 2027-01-01 and privacy-cleaned on a PC copy, with every cumulative update up to **Linux 7.2.2-alioth #16**: kernel #16 (Issue #5 jbd2/ufshcd/md-llbitmap writeback fixes), restored USB OTG role switching, four cameras (IMX582/S5K3T2/S5K5E9/IMX355 + DW9800 autofocus) with a desktop Camera app, desktop Phone/SMS apps with two-way calls/SMS, call audio and minimal IMSD bearer, dual-channel GPS (`/location` + gpsd), NFC and sensors, hardened Venus transcoding and validated NPU, `nmbd` boot-timeout fix, retained third-party apps with personal data cleared — **no BAT run required after flashing**
 - **V3.2.0 kernel source archive (uploaded alongside)**: `K40-fnOS-V3.2.0-kernel-source-7.2.2-alioth-16.tar.gz` with the complete Linux 7.2.2-alioth #16 source, final `.config`, matching `config-7.2.2-alioth-16`, `README-内核源码说明.txt` and patches under `K40-patches-v3/`
+- **V3.2.0 USB driver supplement BAT (optional)**: `K40-V3.2.0-USB驱动补全.bat` (38,025,318 bytes, SHA256 `f9b99d4dc1f313ac477c548decd52727fb9fb05f764af1314edae42afda1001c`), a self-contained Windows BAT bundling 118 USB kernel modules and 110 firmware files for V3.2.0 phones — adds USB Ethernet/WiFi, storage filesystems/optical drives, HID/keyboards/controllers/tablets, USB serial, audio/MIDI, UVC capture, Bluetooth, printers, WWAN, Xbox controllers, USBTMC instruments and DisplayLink kernel drivers
 - **V3.1.0 full flash package and #49 kernel source (historical)**: `K40-fnOS-V3.1.0-flashpkg.zip.001/.002` and `K40-fnOS-V3.1.0-kernel-source-7.2.2-alioth-49.tar.gz`; V3.2.0 includes every V3.1.0 feature and fix
 - **V3.0.0 full flash package and #48 kernel source (historical)**: `K40-fnOS-V3.0.0-flashpkg.zip.001/.002` and `K40-fnOS-V3.0.0-kernel-source-7.2.2-alioth-48.tar.gz`
 - **V2.3.2 optional desktop terminal patch (v1.0, historical)**: adds a Terminal app to the V2.3.2 touch desktop; V3.2.0 / V3.1.0 / V3.0.0 already include Terminal and the keyboard fix
@@ -57,6 +58,8 @@ Prebuilt binaries are attached to **Releases**:
 | `关键功能实现路径说明.md` | Implementation paths and design notes for cameras, cellular data, two-way calls/SMS, GPS and other key features |
 | `V3.2.0-下载与合并说明.txt` | Split-volume joining, SHA256 verification and first-boot notes |
 | `SHA256SUMS.txt` | V3.2.0 release checksums (merged zip, both split volumes, kernel source archive and in-package payload) |
+| `K40-V3.2.0-USB驱动补全.bat` | **Optional V3.2.0 USB driver supplement BAT** (asset name `K40-V3.2.0-USB-drivers-supplement.bat`, 38,025,318 bytes, SHA256 `f9b99d4dc1f313ac477c548decd52727fb9fb05f764af1314edae42afda1001c`): 118 modules + 110 firmware files in one BAT |
+| `V3.2.0-USB驱动补全说明.md` | Chinese guide for the USB supplement BAT: covered devices, usage, verification and limitations |
 
 **Join the split V3.2.0 package on Windows CMD:**
 

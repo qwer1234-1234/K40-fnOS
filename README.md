@@ -6,6 +6,7 @@
 
 - **V3.2.0 完整刷机包（最新）**：基于 2027-01-01 K40 实机 fnOS 重新只读提取并在电脑副本清理个人数据，内置到 **Linux 7.2.2-alioth #16** 的全部累计更新：内核 #16（Issue #5 jbd2/ufshcd/md-llbitmap 写回修复）、恢复 OTG 切换、四路摄像头（IMX582/S5K3T2/S5K5E9/IMX355 + DW9800 自动对焦）与桌面相机、桌面电话/短信与双向通话/短信、呼叫音频与 IMSD 承载、GPS 双通道定位（`/location` + gpsd）、NFC 与传感器接入、Venus 转码 v2 加固与 NPU 核验、`nmbd` 超时修复、第三方应用保留并清空个人数据等，刷机后**无需再运行 BAT**
 - **V3.2.0 内核源码包（同步上传）**：`K40-fnOS-V3.2.0-kernel-source-7.2.2-alioth-16.tar.gz`，包含完整 Linux 7.2.2-alioth #16 源码、最终 `.config`、`config-7.2.2-alioth-16`、`README-内核源码说明.txt` 与 `K40-patches-v3/` 补丁/配套归档
+- **V3.2.0 USB 驱动补全 BAT（可选补充）**：`K40-V3.2.0-USB驱动补全.bat`（38,025,318 bytes，SHA256 `f9b99d4dc1f313ac477c548decd52727fb9fb05f764af1314edae42afda1001c`），单个 BAT 自包含 118 个 USB 驱动模块与 110 个固件，为已刷 V3.2.0 的手机补全 USB 有线/无线网卡、存储文件系统与光驱、HID/键鼠/手柄/数位板、转串口、音频/MIDI、UVC 采集、蓝牙、打印机、WWAN、Xbox 手柄、USBTMC 仪器与 DisplayLink 内核驱动
 - **V3.1.0 完整刷机包与 #49 内核源码（历史）**：`K40-fnOS-V3.1.0-flashpkg.zip.001/.002` 与 `K40-fnOS-V3.1.0-kernel-source-7.2.2-alioth-49.tar.gz`；V3.2.0 已包含 V3.1.0 全部功能与修复
 - **V3.0.0 完整刷机包与 #48 内核源码（历史）**：`K40-fnOS-V3.0.0-flashpkg.zip.001/.002` 与 `K40-fnOS-V3.0.0-kernel-source-7.2.2-alioth-48.tar.gz`
 - **V2.3.2 可选桌面终端补丁（v1.0，历史）**：为 V2.3.2 触屏桌面追加“终端”应用；V3.2.0 / V3.1.0 / V3.0.0 已内置终端及键盘修复
@@ -56,6 +57,8 @@
 | `V3.2.0-更新说明.md` | 自 V3.1.0 以来 16 项累计更新、实现路径与验证摘要 |
 | `关键功能实现路径说明.md` | 摄像头、移动网络、双向通话、双向短信、GPS 定位等关键功能实现路径与设计思路 |
 | `V3.2.0-下载与合并说明.txt` | 分卷合并、SHA256 校验与首次启动说明 |
+| `K40-V3.2.0-USB驱动补全.bat` | **V3.2.0 可选 USB 驱动补全 BAT**（Release 附件名 `K40-V3.2.0-USB-drivers-supplement.bat`，38,025,318 bytes，SHA256 `f9b99d4dc1f313ac477c548decd52727fb9fb05f764af1314edae42afda1001c`）：自包含 118 个模块 + 110 个固件，补全 USB 网卡、WiFi、文件系统/光驱、HID、串口、音频、视频、蓝牙、打印机、WWAN、手柄、USBTMC 与 DisplayLink 内核驱动 |
+| `V3.2.0-USB驱动补全说明.md` | 上述 BAT 的用途、覆盖设备清单、使用方法、验证记录与限制说明 |
 | `SHA256SUMS.txt` | V3.2.0 发布文件校验值（含合并后完整 zip、两个分卷、内核源码包与包内 payload） |
 
 **合并拆分包（Windows CMD）：**
